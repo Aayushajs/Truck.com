@@ -103,3 +103,62 @@ export function safer(a: LevelMiles, b: LevelMiles): boolean {
 /** Miles above Low. */
 export const riskyMiles = (miles: LevelMiles) => RISKS.reduce((sum, key) => sum + miles[key], 0)
 
+/** The recommended route's drive as planned, then the best drive for each hour's later departure, as long as
+ * the forecast reaches every route's arrival. */
+export function laterDepartures(plan: TripPlan): Drive[] {
+  if (plan.heatmap.cells.length === 0 || plan.heatmap.hours.length < 2) return []
+  const read = squareReader(plan.heatmap)
+  const departure = Date.parse(plan.departure)
+  const end = Date.parse(plan.heatmap.hours[plan.heatmap.hours.length - 1])
+  const slowest = Math.max(...plan.routes.map(route => route.travel_time_s * 1000))
+  const byRank = [...plan.routes].sort((a, b) => a.rank - b.rank)
+  const drives = [drive(plan, byRank[0], departure, [], read)]
+  if (drives[0].miles.no_data >= 0.05) return []
+  for (let start = departure + MS_PER_HOUR; start + slowest <= end; start += MS_PER_HOUR) {
+    const options = byRank.map(route => drive(plan, route, start, [], read)).filter(option => option.miles.no_data < 0.05)
+    if (options.length === 0) return drives.length > 1 ? drives : []
+    drives.push(options.reduce((best, option) => (safer(option.miles, best.miles) ? option : best)))
+  }
+  return drives.length > 1 ? drives : []
+}
+
+/** The soonest of the departures no other one is safer than. */
+export function bestDeparture(drives: Drive[]): number {
+  return drives.reduce((best, option, i) => (safer(option.miles, drives[best].miles) ? i : best), 0)
+}
+
+/** A run of checkpoints at one level above Low (or without a forecast), and its worst checkpoint. */
+export interface Hazard {
+  level: RiskLevel
+  from: number // checkpoint indexes
+  to: number
+  peak: number
+}
+
+export function hazards(checkpoints: RouteCheckpoint[]): Hazard[] {
+  const runs: Hazard[] = []
+  checkpoints.forEach((checkpoint, i) => {
+    if (checkpoint.level === 0) return
+    const last = runs.at(-1)
+    if (last && last.to === i - 1 && last.level === checkpoint.level) {
+      last.to = i
+      if ((checkpoint.wind_mph ?? 0) > (checkpoints[last.peak].wind_mph ?? 0)) last.peak = i
+    } else runs.push({ level: checkpoint.level, from: i, to: i, peak: i })
+  })
+  return runs
+}
+
+/** What makes a checkpoint as risky as it is: "Wind 38 mph, gusts 52", "Snow 1.2 in/hr". */
+export function causes(checkpoint: RouteCheckpoint): string {
+  if (checkpoint.level === null) return 'No forecast'
+  const parts: string[] = []
+  const { wind_mph: wind, gust_mph: gust, rain_in_hr: rain, snow_in_hr: snow } = checkpoint
+  if (checkpoint.wind_level === checkpoint.level && wind !== null) {
+    parts.push(`Wind ${Math.round(wind)} mph${gust !== null && gust > wind ? `, gusts ${Math.round(gust)}` : ''}`)
+  }
+  if (checkpoint.rain_level === checkpoint.level && rain !== null) parts.push(`Rain ${amount(rain)} in/hr`)
+  if (checkpoint.snow_level === checkpoint.level && snow !== null) parts.push(`Snow ${amount(snow)} in/hr`)
+  return parts.join('. ')
+}
+
+const amount = (inches: number) => String(Number(inches.toFixed(2)))
