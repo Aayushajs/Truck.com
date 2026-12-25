@@ -31,3 +31,5 @@ import { WeatherVeil, weatherAt } from './weatherVeil'
 import { applyDaylight, sunAt } from './daylight'
 import { type TruckPath, easeToward, truckWhere, truckPoints, truckPath } from './truckMotion'
 
+setWorkerUrl(workerUrl) // MapLibre 6 needs its worker's URL when bundled
+
