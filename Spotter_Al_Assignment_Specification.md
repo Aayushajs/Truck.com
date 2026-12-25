@@ -94,3 +94,29 @@ High            1.0--2.0 in/hr
 Severe          2.0--3.0 in/hr
 No Travel      Above 3.0 in/hr
 
+Use consistent boundary handling in the implementation and tests. In
+particular, preserve the assignment's stated distinction between 55
+mph or higher for wind and above the listed maximum for rain and
+snow.
+7. Load-Weight Risk Rules
+Apply the additional load-sensitive rules:
+
+  Weather condition             Load condition         Required risk treatment
+  Wind speed 55 mph or higher   Any load               No Travel
+Wind speed 45--54 mph         Load above 30,000 lb   No Travel
+Wind speed 35--44 mph         Load above 40,000 lb   Severe
+
+These rules must be applied in addition to the base weather
+classification. Make the rule precedence explicit in code and cover it
+with tests.
+8. Route Risk Calculation and Recommendation
+Evaluate all route checkpoints and summarize risk across the route.
+
+The assignment's recommendation priority is:
+1. Fewest Severe miles
+2. Fewest High-risk miles
+3. Lowest average risk
+4. Shortest travel time
+Use this priority consistently when ranking routes. Do not silently
+replace it with a different scoring order.
+
