@@ -140,3 +140,71 @@ def test_routes_are_parsed_with_their_legs_joined_and_their_progress():
     assert first.duration_s == body["routes"][0]["summary"]["travelTimeInSeconds"]
 
 
+@pytest.mark.parametrize(
+    ("status", "body", "expected", "unreachable_end"),
+    [
+        (
+            400,
+            {"detailedError": {"code": "BAD_INPUT", "message": "Engine error: MAP_MATCHING_FAILURE: Origin (1, 2)"}},
+            NoTruckRoute,
+            "origin",
+        ),
+        (
+            400,
+            {"detailedError": {"code": "BAD_INPUT", "message": "MAP_MATCHING_FAILURE: Destination (1, 2)"}},
+            NoTruckRoute,
+            "destination",
+        ),
+        (400, {"detailedError": {"code": "NO_ROUTE_FOUND", "message": "No route found."}}, NoTruckRoute, None),
+        (400, {"detailedError": {"code": "BAD_INPUT", "message": "Invalid value"}}, ProviderError, None),
+        (
+            401,
+            {"detailedError": {"code": "Unauthorized", "message": "You are missing valid authentication"}},
+            ProviderError,
+            None,
+        ),
+        (403, {"detailedError": {"code": "Forbidden", "message": "Forbidden"}}, ProviderError, None),
+        (429, {"detailedError": {"code": "TooManyRequests", "message": "QPS"}}, ProviderBusy, None),
+        (
+            500,
+            {"detailedError": {"code": "", "message": "STOPPED: COMPUTE_TIME_LIMIT_EXCEEDED"}},
+            ProviderTimeout,
+            None,
+        ),
+        (503, {"detailedError": {"code": "", "message": "Unavailable"}}, ProviderError, None),
+    ],
+)
+@responses.activate
+def test_route_errors_are_mapped(status, body, expected, unreachable_end):
+    responses.get(ROUTE_URL, json=body, status=status)
+    with pytest.raises(expected) as error:
+        request_routes()
+    assert getattr(error.value, "unreachable_end", None) == unreachable_end
+
+
+@responses.activate
+def test_hitting_the_per_second_limit_once_is_retried():
+    responses.get(ROUTE_URL, json={"detailedError": {"code": "TooManyRequests"}}, status=429)
+    responses.get(ROUTE_URL, json={"routes": [route_json(road(DALLAS, DENVER))]})
+    assert len(request_routes()) == 1
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_the_rate_limit_retry_is_skipped_when_too_little_time_is_left():
+    responses.get(ROUTE_URL, json={"detailedError": {"code": "TooManyRequests"}}, status=429)
+    with pytest.raises(ProviderBusy):
+        request_routes(time_limit_s=1.2, throttle_pause_s=0.5)
+    assert len(responses.calls) == 1  # 1.2 s minus the 0.5 s pause leaves under a second for a retry
+
+
+@responses.activate
+def test_the_rate_limit_retry_only_gets_the_time_that_is_left():
+    responses.get(ROUTE_URL, json={"detailedError": {"code": "TooManyRequests"}}, status=429)
+    responses.get(ROUTE_URL, json={"routes": [route_json(road(DALLAS, DENVER))]})
+    request_routes()
+    first, retry = (call.request.req_kwargs["timeout"] for call in responses.calls)  # type: ignore[attr-defined]
+    assert first == 5
+    assert 4 < retry < 5
+
+
