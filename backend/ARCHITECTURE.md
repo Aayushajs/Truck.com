@@ -111,3 +111,60 @@ as before. A `/v2/` prefix can be added in `web/urls.py` when a second version e
 
 **Redesigned**
 
+| Original | Now |
+|---|---|
+| `plan_trip` (returned a dict) | `build_trip_plan` (returns `TripPlan`) and `trip_plan_json` |
+| `find_routes`, `_add_via_routes`, `_routes_through` | `DistinctRouteSearch`, `_Shortlist` |
+| `via_candidates`, `ViaCandidate` | `detour_areas`, `DetourArea` |
+| `RouteShape`, `is_distinct` | `RouteFootprint.is_distinct_from` (stops counting once the answer is known) |
+| `HeatGrid.center`, `.point`, `.bounds` (parallel tuples and indexes) | `HeatCell` with its bounds and `forecast_point` |
+| `ForecastSeries.at_eta` (returned three values) | `ForecastHours.for_moment` and `HourlyForecast.conditions_during` |
+| `OpenMeteoClient` | `OpenMeteoForecastApi` (one request), `OpenMeteoForecastProvider` (cache, turns, batches) |
+| `_ShortLimit`, `_rate_limited` | `RateLimited.resets_soon`, `rate_limited` |
+| `_fetch_lock` (module global) | a lock in the one shared `OpenMeteoForecastProvider` |
+| `TomTomClient` | `TomTomGateway`, `TomTomPlaceDirectory`, `TomTomTruckRoutes` |
+| `choose_grid`, `cells_near` and the helpers that all took `cell_deg` | `finest_affordable_grid`, and `Lattice`, which knows its cell size |
+| `Threshold`, `WIND_MPH`, `RAIN_IN_HR`, `SNOW_IN_HR`, and the load rules as `if`s | `LevelStart`, `HazardScale`, and the `LOAD_RULES` table |
+| the detour loop in `_add_via_routes` | `_try_detour_areas`, `_sort_in`, `_fill_up_with` |
+| `retraced_m`'s loop variables | `_DriveBack` |
+| `recommend`, `RouteScore` | `recommend_route` (also returns the ranking), `RouteCandidate` |
+
+**Renamed, same behaviour**
+
+| Original | Now |
+|---|---|
+| `haversine_m`, `approx_distance_m` | `great_circle_distance_m`, `short_distance_m` |
+| `cumulative_distances_m`, `interpolate`, `resample` | `Polyline.offsets_m`, `.point_at`, `.sampled_every` |
+| `PointIndex` | `ProximityIndex` |
+| `RouteTrack`, `ProgressPoint`, `time_at` | `TimedPath`, `TimingMark`, `elapsed_s_at` |
+| `retraced_m`, `has_backtrack` | `longest_backtrack_m`, `backtracks` |
+| `build_checkpoints`, `coverage_m` | `place_checkpoints`, `covered_road_m` |
+| `frame_hours`, `frame_levels`, `heat_cell_budget` | `slider_hours`, `rate_cells`, `cell_budget` |
+| `assess`, `classify_*`, `wind_level_with_load`, `combine_rain` | `rate_weather`, `rate_*`, `rate_wind_with_load`, `total_rain_in_hr` |
+| `summarize`, `RiskSummary` | `measure_exposure`, `RiskExposure` |
+| `forecast_point`, `require_aware`, `floor_hour` | `forecast_location`, `in_utc`, `start_of_hour` |
+| `starts_with_typed`, `suggest_places` | `name_starts_with`, `suggest_cities` |
+| `InvalidInput`, `NoRoute`, `ServiceError`, `ServiceTimeout`, `ServiceBusy` | `InvalidTrip`, `NoTruckRoute`, `ProviderError`, `ProviderTimeout`, `ProviderBusy` |
+
+| `RiskLevel`, `RouteOption`, `Place`, `Checkpoint` | `HazardLevel`, `LetteredRoute`, `LocatedPlace`, `RouteCheckpoint` |
+| `simplify`, `rank_routes`, `checkpoint_distances_m` | `simplified`, `order_by_preference`, `checkpoint_offsets_m` |
+| `nearest_hour`, `end_of_hour` | `closest_hour`, `closing_hour` |
+| `LatLon`, `load_lb`, `interval_miles`, `eta`, `departure` (in code, not in the JSON) | `GeoPoint`, `load_weight_lb`, `checkpoint_spacing_miles`, `arrives_at`, `departs_at` |
+
+**Kept, because someone else decides them:** names Django and DRF look up (`get`, `post`, `parse`,
+`to_internal_value`, `validate_departure`, the settings), the JSON field names, the texts drivers
+read, every threshold, and the requirements' level names (`LOW` to `NO_TRAVEL`).
+
+**Removed, unused outside tests:** `max_tag` in `PointIndex`, `Checkpoint.index`, and
+`ViaCandidate.offset_m`, `.fraction` and `.side`.
+
+## Compatibility
+
+URLs, methods, JSON, status codes, headers, validation messages, environment variables, cache keys
+and the requests sent to TomTom and Open-Meteo are the same. What differs:
+
+- The logger is called `weather_routing` instead of `planner`, and each plan logs its timings.
+- A bug that fails outside planning, for example while a body is read, now gives the documented JSON
+  500 instead of Django's HTML page.
+- Django is 5.2.20 instead of 5.2.18, for its security fixes.
+
