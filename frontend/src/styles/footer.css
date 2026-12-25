@@ -1,0 +1,69 @@
+/* The start page's foot: a strip of road, then what the app is, where to begin and whose data it shows. */
+
+.site-footer {
+  --side: var(--gutter);
+  position: relative;
+  padding: 14px var(--side) 28px;
+  background: #0f1213;
+  color: var(--ink-2);
+}
+
+/* The asphalt edge, its centre line moving as the highway's does. */
+.footer-road {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg, #ffd35c 0 34px, transparent 34px 60px) 0 50% / 60px 3px repeat-x,
+    linear-gradient(#24303a, #1a232a);
+  border-top: 2px solid #7b8f9b;
+  animation: footer-lane 3s linear infinite;
+}
+
+@keyframes footer-lane {
+  to {
+    background-position: -60px 50%, 0 0;
+  }
+}
+
+.footer-inner {
+  display: grid;
+  gap: 36px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-top: 44px;
+}
+
+.footer-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.footer-brand p:not(.footer-name) {
+  max-width: 30em;
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+
+.footer-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 20px;
+  padding: 0 20px;
+  border-radius: var(--radius);
+  background: var(--sign);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 120ms;
+}
+
