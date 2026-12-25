@@ -469,3 +469,14 @@ export function showTilted(map: MapLibreMap, tilted: boolean): void {
 
 const PLACE_LAYERS = ['label_city', 'label_city_capital', 'label_town', 'label_village']
 
+/** Leave the trip's two ends to their own labels: "Denver, CO" makes the base map's "Denver" one too many. */
+export function hideBaseNames(map: MapLibreMap, places: string[]): void {
+  const names = places.map(place => place.split(',')[0])
+  for (const id of PLACE_LAYERS) {
+    const own = BASEMAP.layers.find(layer => layer.id === id)
+    if (!own || !('filter' in own) || !own.filter) continue
+    const other = ['!', ['in', ['coalesce', ['get', 'name_en'], ['get', 'name']], ['literal', names]]]
+    map.setFilter(id, ['all', own.filter, other] as unknown as FilterSpecification)
+  }
+}
+
