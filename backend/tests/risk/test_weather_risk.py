@@ -92,3 +92,52 @@ def test_snow_levels(in_hr, expected):
     assert rate_snow(in_hr) is expected
 
 
+def test_rain_includes_showers_and_avoids_floating_point_drift():
+    drizzle = total_rain_in_hr(0.010, 0.090)  # 0.01 + 0.09 is 0.09999... in floats
+    assert drizzle is not None and drizzle == 0.1
+    assert rate_rain(drizzle) is MODERATE
+    downpour = total_rain_in_hr(0.600, 0.400)
+    assert downpour is not None and rate_rain(downpour) is SEVERE
+    assert total_rain_in_hr(0.2, 0.0) == 0.2
+
+
+def test_rain_with_a_missing_part_is_unknown_unless_already_no_travel():
+    assert total_rain_in_hr(None, 0.1) is None
+    assert total_rain_in_hr(0.1, None) is None
+    assert total_rain_in_hr(1.0, None) is None  # exactly 1.00 is Severe; the total could be higher
+    assert total_rain_in_hr(1.5, None) == 1.5  # above 1.00 alone: No Travel whatever showers adds
+    assert total_rain_in_hr(None, 1.2) == 1.2
+    assert (
+        rate_weather(
+            sustained_wind_mph=10.0, rain_rate_in_hr=total_rain_in_hr(1.5, None), snow_rate_in_hr=0.0, load_weight_lb=0
+        ).level
+        is NO_TRAVEL
+    )
+
+
+@pytest.mark.parametrize(
+    ("mph", "load_weight_lb", "expected", "applied"),
+    [
+        # 45 up to 55 mph with a load above 30,000 lb -> No Travel
+        (45.0, 30_000, SEVERE, False),
+        (45.0, 30_001, NO_TRAVEL, True),
+        (54.9, 30_000, SEVERE, False),
+        (54.9, 30_001, NO_TRAVEL, True),
+        # 35 up to 45 mph with a load above 40,000 lb -> Severe
+        (35.0, 40_000, HIGH, False),
+        (35.0, 40_001, SEVERE, True),
+        (44.9, 40_000, HIGH, False),
+        (44.9, 40_001, SEVERE, True),
+        (44.9, 35_000, HIGH, False),  # the 30,000 lb rule only covers 45 up to 55 mph
+        # Outside those wind ranges the load changes nothing
+        (34.9, 80_000, MODERATE, False),
+        (20.0, 80_000, LOW, False),
+        # 55 mph and above is No Travel for any load
+        (55.0, 0, NO_TRAVEL, False),
+        (60.0, 80_000, NO_TRAVEL, False),
+    ],
+)
+def test_load_rules(mph, load_weight_lb, expected, applied):
+    assert rate_wind_with_load(mph, load_weight_lb) == (expected, applied)
+
+
