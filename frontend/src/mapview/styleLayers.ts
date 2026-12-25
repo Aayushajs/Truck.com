@@ -467,3 +467,5 @@ export function showTilted(map: MapLibreMap, tilted: boolean): void {
   for (const id of FLAT_LAYERS) map.setLayoutProperty(id, 'visibility', tilted ? 'none' : 'visible')
 }
 
+const PLACE_LAYERS = ['label_city', 'label_city_capital', 'label_town', 'label_village']
+
