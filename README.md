@@ -185,3 +185,48 @@ of them with the reasons; the numbers in parentheses point there.
 
 ## API choices
 
+Free tiers as of October 2026.
+
+- **TomTom** for routing, geocoding and the city suggestions. Its truck routing (a commercial
+  vehicle, with the truck's top speed) returns up to two alternatives in the same request, each with
+  the travel time to points every few miles along it, which gives every checkpoint its ETA. Free
+  tier: 20,000 routing and 20,000 geocoding requests a month, and 2,500 Search API requests a month
+  for the suggestions, at up to 5 requests a second each, with no credit card. Once an allowance is
+  used up, its requests are refused until the next month. The free licence is for evaluation, which
+  fits this demo. (6, 12, 39)
+- **Open-Meteo** for the forecasts: hourly forecasts for up to 1,000 locations in one request, with no
+  key, so a plan's checkpoints and heat squares come in one or two requests. In the US its default
+  model is NOAA's HRRR (3 km) for about two days, then GFS. Free tier: 600 calls a minute, 5,000 an
+  hour, 10,000 a day and 300,000 a month per IP address, for non-commercial use; here each location
+  is one call. The data are CC BY 4.0, credited on the map. (17 to 19)
+- **MapLibre GL JS with OpenFreeMap** for the map, both free and without a key. MapLibre (open
+  source, BSD-3-Clause) draws vector maps with WebGL and recolours features in place, so the slider
+  recolours the heat squares without new data. OpenFreeMap serves the base map's tiles with no
+  limits on map views or requests; it is funded by donations and offers no service guarantee. The
+  style is the app's own, bundled with it. The land is Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), the city
+  lights are NASA's, and the shaded relief comes from the open Terrain Tiles on AWS; none needs a key.
+
+## Known limitations
+
+- "Use my location" sends the position to OpenStreetMap's Nominatim to get its address, only when the
+  button is pressed. Its public server is meant for light use. (43)
+- ETAs assume non-stop driving with no rest breaks (the breaks are shown separately), and TomTom isn't told the truck's weight or size
+  (the app knows the load, not the truck), so TomTom's weight and size limits, such as low bridges,
+  aren't applied. (6, 12)
+- Forecasts reach 15 days ahead; checkpoints after that show No data, with a warning. (18, 21)
+- Open-Meteo's free limits count per IP address, and on Vercel those addresses are shared, so a plan
+  can occasionally be asked to try again later. (19, 20)
+- Picking a suggested city fills in its name, which the plan then looks up like typed text. (39)
+
+## Running it locally
+
+Backend (Python 3.14):
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env        # then fill in TOMTOM_API_KEY
+.venv/bin/python manage.py runserver 8001
+```
+
