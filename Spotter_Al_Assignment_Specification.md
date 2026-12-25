@@ -162,3 +162,7 @@ The map should remain usable on common desktop and mobile screen sizes.
 Provide a weather heatmap along the route corridor and a forecast-time
 slider covering 0--48 hours.
 
+The slider should let the user explore forecast conditions over the
+supported time window. The map and relevant weather details should
+update coherently with the selected forecast time.
+
