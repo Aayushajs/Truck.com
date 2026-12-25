@@ -76,3 +76,61 @@ class OpenMeteoForecastApi:
         return reply
 
 
+def _query_form(forecast_spots: Sequence[GeoPoint], utc_days: Sequence[date]) -> dict[str, str]:
+    latitudes, longitudes = zip(*forecast_spots)
+    return dict(
+        latitude=_comma_separated(latitudes),
+        longitude=_comma_separated(longitudes),
+        hourly=",".join(UNIT_BY_VARIABLE),
+        **RESPONSE_FORMAT,
+        start_date=utc_days[0].isoformat(),
+        end_date=utc_days[-1].isoformat(),
+    )
+
+
+def _comma_separated(degrees: Iterable[float]) -> str:
+    return ",".join(f"{value:.2f}" for value in degrees)
+
+
+def _refusal_reason(reply: requests.Response) -> str:
+    try:
+        return str(reply.json().get("reason", ""))
+    except (ValueError, AttributeError):  # not JSON, or not an object
+        return ""
+
+
+def _forecast_by_day(answer: object) -> dict[date, ForecastDayColumns]:
+    """One location's answer, split into UTC days."""
+    if not isinstance(answer, dict):
+        raise ValueError("expected an object per place")
+    _check_units(answer.get("hourly_units"))
+    hourly_columns = answer["hourly"]
+    rows_by_day: dict[int, list[tuple]] = {}
+    for hour_row in zip(
+        hourly_columns["time"],
+        *(hourly_columns[weather_variable] for weather_variable in UNIT_BY_VARIABLE),
+        strict=True,
+    ):
+        rows_by_day.setdefault(hour_row[0] // SECONDS_PER_DAY, []).append(hour_row)
+    forecast: dict[date, ForecastDayColumns] = {}
+    for utc_day, day_rows in rows_by_day.items():
+        time_column, wind_column, gust_column, rain_column, shower_column, snow_column = zip(*day_rows)
+        forecast[EPOCH + timedelta(days=utc_day)] = (
+            time_column,
+            wind_column,
+            gust_column,
+            rain_column,
+            shower_column,
+            snow_column,
+        )
+    return forecast
+
+
+def _check_units(stated_units: object) -> None:
+    if not isinstance(stated_units, dict):
+        raise ValueError("the units are missing")
+    for weather_variable, expected_unit in UNIT_BY_VARIABLE.items():
+        if stated_units.get(weather_variable) != expected_unit:
+            raise ValueError(
+                f"{weather_variable} in {stated_units.get(weather_variable)!r}, expected {expected_unit!r}"
+            )
