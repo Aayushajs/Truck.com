@@ -601,3 +601,36 @@ main ones.
 
 ### Inputs and time zones
 
+21. **Departure** is entered and shown in the browser's time zone and sent to the server with its
+    offset. It must be between one hour ago and 13 days ahead. Forecasts end at 23:00 UTC 15 days
+    after today, so this keeps the 48 hours after departure inside the forecast (all but the last
+    slider hour when planning after 22:30 UTC, and the last two after 23:30 UTC, because a slider
+    hour's rain and snow are stamped an hour later). The last checkpoints of a long trip can still
+    fall past the end of the forecast; they show No data, and the plan warns about it.
+22. **Load** must be between 0 and 200,000 lb.
+23. **Places** must be 2 to 200 characters. TomTom geocoding's top match in the US, Canada or Mexico
+    is used, the countries the suggestions cover (39): searched worldwide, the Dallas ZIP code 75201
+    matched Ras Al Khaimah in the UAE. A place outside them can match a similar name inside them
+    ("Paris, France" matched a street in New Paris, Ohio), which is one reason the resolved names
+    are shown. Canadian and Mexican names include the country, so "Paris, ON, Canada" can't be
+    mistaken for Paris, Texas (Canadian cities get a comma before the province, as US ones have
+    before the state). Origin and destination less than 1 km apart are rejected.
+24. **No caching of TomTom results.** TomTom's terms only allow caching where its responses permit
+    it, and they don't.
+
+### Platform
+
+25. **Versions.** Django 5.2 LTS rather than 6.1, because pytest-django does not officially support
+    6.1 yet; 5.2 gets security fixes until April 2028. Python 3.14.
+26. **Hosting.** Vercel Hobby with its Django framework preset, as a single Django app (one Vercel
+    Function) that serves the page and the API. `vercel.json` names the preset, because Vercel's
+    framework detection only reads the repository root; the build then finds `backend/manage.py`
+    itself. Vercel installs `backend/requirements.txt` on Python 3.14 (`backend/.python-version`),
+    runs the build command (the frontend build), then `collectstatic`, and serves `/static/` from its
+    CDN. The hashed files under `/static/assets/` are
+    cached for a year; the page itself never is, so a new deployment shows at once. Vercel redirects
+    HTTP to HTTPS and sends Strict-Transport-Security itself, so Django doesn't (`manage.py check
+    --deploy` silences W004 and W008 for that reason). A plan takes well under Vercel's 300-second
+    limit for a function on Hobby, and the browser gives up after 90 seconds (assumption 33). The
+    code also runs on Python 3.12, Vercel's default, in case the version file were ever missed.
+
