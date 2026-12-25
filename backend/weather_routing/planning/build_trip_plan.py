@@ -86,3 +86,59 @@ def build_trip_plan(
     return finished_plan
 
 
+def _find_ends(places: PlaceDirectory, trip_request: TripRequest) -> tuple[LocatedPlace, LocatedPlace]:
+    """Looks both ends up in parallel. If both are unknown, the driver is told about both."""
+    queries = {"origin": trip_request.trip_origin, "destination": trip_request.trip_destination}
+    with ThreadPoolExecutor(max_workers=len(queries)) as executor:
+        lookups = {
+            trip_end: executor.submit(places.find_place, typed_place) for trip_end, typed_place in queries.items()
+        }
+        places_found = {trip_end: lookup.result() for trip_end, lookup in lookups.items()}
+    not_found: dict[str, str] = {
+        trip_end: f'Couldn\'t find "{queries[trip_end]}" in the US, Canada or Mexico. Try adding a state or province.'
+        for trip_end, place_found in places_found.items()
+        if place_found is None
+    }
+    trip_origin, trip_destination = places_found["origin"], places_found["destination"]
+    if trip_origin is None or trip_destination is None:
+        raise InvalidTrip(" ".join(not_found.values()), field_messages=not_found)
+    if great_circle_distance_m(trip_origin.position, trip_destination.position) < SHORTEST_TRIP_M:
+        explanation = "The origin and destination are the same place."
+        raise InvalidTrip(explanation, field_messages={"destination": explanation})
+    return trip_origin, trip_destination
+
+
+def _search_routes(
+    services: TripServices,
+    trip_request: TripRequest,
+    trip_origin: LocatedPlace,
+    trip_destination: LocatedPlace,
+    started_at: float,
+) -> DistinctRoutes:
+    try:
+        return DistinctRouteSearch(
+            services.routes, trip_origin, trip_destination, trip_request.departs_at, started_at
+        ).run()
+    except NoTruckRoute as failure:
+        if failure.unreachable_end is not None:
+            unreachable_place = trip_destination if failure.unreachable_end == "destination" else trip_origin
+            explanation = f"{unreachable_place.name} is not near a road a truck can use. Try a nearby town or address."
+        else:
+            explanation = (
+                f"No truck route was found between {trip_origin.name} and {trip_destination.name}. "
+                "Check that these are the places you meant."
+            )
+        raise NoTruckRoute(explanation, failure.unreachable_end) from failure
+
+
+def _heat_grid(lettered_routes: Sequence[LetteredRoute]) -> HeatmapGrid:
+    """The grid is the same for every checkpoint interval, so changing it keeps the heatmap."""
+    paths = [option.route.path for option in lettered_routes]
+    checkpoint_forecast_points = {
+        forecast_location(path.point_at(offset_m))
+        for path in paths
+        for offset_m in checkpoint_offsets_m(path.road_length_m, GRID_SIZING_INTERVAL_MILES)
+    }
+    return finest_affordable_grid([path.line for path in paths], cell_budget(len(checkpoint_forecast_points)))
+
+
