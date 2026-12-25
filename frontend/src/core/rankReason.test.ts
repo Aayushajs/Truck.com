@@ -104,3 +104,82 @@ describe('why the recommended route was picked', () => {
   })
 })
 
+describe('the trade-off', () => {
+  it('names a faster route when drive time did not decide', () => {
+    const routes = [route('A', 1, { time: 37_080 }), route('B', 2, { severe: 10 })]
+    expect(explainRanking(routes)).toEqual({
+      text: 'Fewest Severe miles: 0 mi, against 10.0 mi on Route B. Route B is 18 min faster.',
+      column: 'severe',
+    })
+  })
+
+  // Route B takes 36,000 s, shown as 10 h 0 min.
+  it.each([
+    [36_060, 'Fewest Severe miles: 0 mi, against 10.0 mi on Route B. Route B is 1 min faster.'],
+    [36_030, 'Fewest Severe miles: 0 mi, against 10.0 mi on Route B. Route B is 1 min faster.'], // 10 h 1 min
+    [36_029, 'Fewest Severe miles: 0 mi, against 10.0 mi on Route B.'], // 10 h 0 min, like Route B
+    [30_000, 'Fewest Severe miles: 0 mi, against 10.0 mi on Route B.'],
+  ])('needs a route shown at least a minute faster (Route A takes %i s)', (time, text) => {
+    expect(explainRanking([route('A', 1, { time }), route('B', 2, { severe: 10 })])?.text).toBe(text)
+  })
+
+  it('matches the difference between the two drive times shown', () => {
+    // 22 h 4 min against 17 h 50 min on screen: 4 h 14 min apart (the exact times are 4 h 14 min 58 s apart).
+    const routes = [route('A', 1, { time: 79_469 }), route('B', 2, { severe: 10, time: 64_171 })]
+    expect(explainRanking(routes)?.text).toBe('Fewest Severe miles: 0 mi, against 10.0 mi on Route B. Route B is 4 h 14 min faster.')
+  })
+
+  it('names the fastest other route, even when it is not the rank-2 route', () => {
+    const routes = [route('A', 1, { time: 37_080 }), route('B', 2, { severe: 5, time: 37_000 }), route('C', 3, { severe: 10 })]
+    expect(explainRanking(routes)?.text).toBe('Fewest Severe miles: 0 mi, against 5.0 mi on Route B. Route C is 18 min faster, with 10.0 mi Severe.')
+  })
+
+  it('names the better-ranked of two equally fast routes', () => {
+    const routes = [route('A', 1, { time: 37_080 }), route('B', 3, { severe: 10 }), route('C', 2, { severe: 5 })]
+    expect(explainRanking(routes)?.text).toBe('Fewest Severe miles: 0 mi, against 5.0 mi on Route C. Route C is 18 min faster.')
+  })
+
+  // Route A takes 18 minutes longer than the fastest other route.
+  it.each([
+    ['no-forecast', [route('B', 2, { risk: null })], 'The only route with forecast data. Route B is 18 min faster.'],
+    ['average-risk', [route('B', 2, { risk: 1.5 })], 'Lowest average risk: 0.50, against 1.50 on Route B. Route B is 18 min faster.'],
+    [
+      'full-tie',
+      [route('B', 2, { time: 37_080 }), route('C', 3, { severe: 10 })],
+      'Ties with Route B on every measure; listed first by route letter. Route C is 18 min faster, with 10.0 mi Severe.',
+    ],
+  ])('follows the %s sentence too', (_, others, text) => {
+    expect(explainRanking([route('A', 1, { time: 37_080 }), ...others])?.text).toBe(text)
+  })
+
+  it('is left out when drive time decided', () => {
+    const routes = [route('A', 1), route('B', 2, { time: 36_960 }), route('C', 3, { severe: 10, time: 30_000 })]
+    expect(explainRanking(routes)).toEqual({
+      text: 'Ties with Route B on No Travel, Severe and High miles and average risk, and is 16 min faster.',
+      column: 'drive',
+    })
+  })
+})
+
+describe('when there is nothing to say', () => {
+  it('says nothing when the recommended route has no forecast data', () => {
+    expect(explainRanking([route('A', 1, { risk: null })])).toBeNull()
+    expect(explainRanking([route('A', 1, { risk: null }), route('B', 2, { risk: null, time: 40_000 })])).toBeNull()
+  })
+
+  it('says nothing without routes', () => {
+    expect(explainRanking([])).toBeNull()
+  })
+
+  it('says nothing when the client would rank the routes differently', () => {
+    const b = route('B', 2, { severe: 5 })
+    const c = route('C', 3, { severe: 10 })
+    expect(explainRanking([route('A', 1), b, c])).not.toBeNull()
+    expect(explainRanking([route('A', 2), { ...b, rank: 1 }, c])).toBeNull() // ranks 1 and 2 swapped
+    expect(explainRanking([route('A', 1), { ...b, rank: 3 }, { ...c, rank: 2 }])).toBeNull() // ranks 2 and 3 swapped
+  })
+
+  it('says nothing when the client would break a tie differently', () => {
+    expect(explainRanking([route('A', 2), route('B', 1)])).toBeNull()
+  })
+})
