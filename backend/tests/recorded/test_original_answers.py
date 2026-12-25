@@ -54,3 +54,55 @@ def test_rain_total(inputs, answer):
     assert total_rain_in_hr(*inputs) == answer
 
 
+@recorded("forecast_hours")
+def test_forecast_hours(inputs, answer):
+    moment = datetime.fromisoformat(inputs[0])
+    hours = ForecastHours.for_moment(moment)
+    assert [utc_timestamp(when) for when in (moment, hours.sustained_wind_hour, hours.hourly_totals_hour)] == answer
+
+
+@recorded("city_match")
+def test_city_match(inputs, answer):
+    assert name_starts_with(*inputs) is answer
+
+
+@recorded("recommendation")
+def test_recommendation(inputs, answer):
+    candidates = []
+    for route_letter, levels, metres, duration_s in inputs:
+        hazards = (None if level is None else HazardLevel(level) for level in levels)
+        candidates.append(RouteCandidate(route_letter, measure_exposure(zip(hazards, metres)), duration_s))
+    recommendation = recommend_route(candidates)
+    exposures = [list(astuple(candidate.exposure)) for candidate in candidates]
+    assert [list(recommendation.route_letters_by_rank), list(recommendation.cautions), exposures] == answer
+
+
+@recorded("checkpoints")
+def test_checkpoints(inputs, answer):
+    points, marks, departs_at, spacing_miles = inputs
+    path = TimedPath(as_points(points), [TimingMark(*mark) for mark in marks])
+    placed = place_checkpoints(path, datetime.fromisoformat(departs_at), spacing_miles)
+    assert [[c.along_m, *c.position, c.arrives_at.isoformat(), c.covered_m] for c in placed] == answer
+
+
+@recorded("line")
+def test_line(inputs, answer):
+    points, spacing_m, max_error_m = inputs
+    line = Polyline(as_points(points))
+    assert as_json([line.road_length_m, line.sampled_every(spacing_m), simplified(line.points, max_error_m)]) == answer
+
+
+@recorded("route_comparison")
+def test_route_comparison(inputs, answer):
+    first, second = (Polyline(as_points(points)) for points in inputs[0])
+    is_distinct = RouteFootprint(second).is_distinct_from([RouteFootprint(first)])
+    areas = [[*area.center, area.reach_m] for area in detour_areas(first, [first, second])]
+    assert [is_distinct, longest_backtrack_m(first), areas] == answer
+
+
+@recorded("heatmap_grid")
+def test_heatmap_grid(inputs, answer):
+    routes, max_cells = inputs
+    grid = finest_affordable_grid([Polyline(as_points(points)) for points in routes], max_cells)
+    cells = [[cell.west, cell.south, cell.east, cell.north, *cell.forecast_point] for cell in grid.grid_cells]
+    assert [grid.cell_size_deg, grid.band_width_miles, cells] == answer
