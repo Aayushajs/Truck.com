@@ -45,3 +45,51 @@
   color: var(--ink-2);
 }
 
+/* The answer: a highway guide sign, with its white border inside the edge. */
+
+.answer {
+  margin-top: 20px;
+}
+
+.sign {
+  --sign-face: var(--sign);
+  --sign-mark: #fff;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 22px;
+  border: 5px solid var(--sign-face);
+  border-radius: 14px;
+  background: var(--sign-face);
+  box-shadow: inset 0 0 0 2.5px var(--sign-mark);
+  color: var(--sign-mark);
+  forced-color-adjust: none;
+}
+
+.sign-stop {
+  --sign-face: var(--risk-4);
+}
+
+.sign-unknown {
+  --sign-face: #fff;
+  --sign-mark: #14191c;
+}
+
+.sign-plate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: var(--sign-mark);
+  color: var(--sign-face);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sign-text {
+  min-width: 0;
+}
+
