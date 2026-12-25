@@ -50,3 +50,43 @@ function evenPoints(line: Polyline): Resampled {
   return { step, along, points: along.map(at => positionAt(line, at)) }
 }
 
+function badgeFor(route: number, line: Polyline, { step, along }: Resampled, separation: number[], others: Float64Array): Badge {
+  const at = badgeDistance(line.length, along, separation)
+  const position = positionAt(line, at)
+  return { route, position, side: badgeSide(line, at, step, position, others) }
+}
+
+/** Metres along the route to its plate: the sample farthest from the other routes between 15 % and 85 % of the way,
+ * or halfway when even that one is on shared road or there is no other route (separation Infinity). */
+function badgeDistance(length: number, along: number[], separation: number[]): number {
+  let best = -1
+  along.forEach((at, i) => {
+    // 1 mm of slack: the samples at exactly 15 % and 85 % can round a hair outside the window.
+    if (at < 0.15 * length - 0.001 || at > 0.85 * length + 0.001) return
+    if (best < 0 || separation[i] > separation[best]) best = i
+  })
+  const apart = best >= 0 && separation[best] >= OVERLAP_M && separation[best] < Infinity
+  return apart ? along[best] : length / 2
+}
+
+/** The side with more room before the other routes, snapped to n, s, e or w. A tie, as when there is no other route,
+ * gives n, or e where the route runs north-south. */
+function badgeSide(line: Polyline, at: number, step: number, position: LonLat, others: Float64Array): BadgeSide {
+  const [east, north] = eastNorth(positionAt(line, at - step), positionAt(line, at + step))
+  const size = Math.hypot(east, north)
+  if (size === 0) return 'n'
+  // the left-hand normal as a unit vector, x east and y north
+  const x = -north / size
+  const y = east / size
+  const left = nearestTo(others, shiftPoint(position, x * ROOM_CHECK_M, y * ROOM_CHECK_M))
+  const right = nearestTo(others, shiftPoint(position, -x * ROOM_CHECK_M, -y * ROOM_CHECK_M))
+  if (left > right + EVEN_M) return toSide(x, y)
+  if (right > left + EVEN_M) return toSide(-x, -y)
+  return Math.abs(x) > Math.abs(y) ? 'e' : 'n'
+}
+
+function toSide(x: number, y: number): BadgeSide {
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'e' : 'w'
+  return y < 0 ? 's' : 'n'
+}
+
