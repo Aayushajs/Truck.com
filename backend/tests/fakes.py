@@ -100,3 +100,77 @@ def geocode_json(
     }
 
 
+def search_json(*places: str | tuple[str, ...]) -> dict:
+    """A Search API answer listing cities: a US name ("Denver, CO") or (name, country code, country),
+    plus optionally the state or province in full: ("Toronto ON", "CA", "Canada", "Ontario")."""
+    results = []
+    for place in places:
+        name, code, country, *full = (place, "US", "United States") if isinstance(place, str) else place
+        address = {"freeformAddress": name, "countryCode": code, "country": country}
+        if full:  # TomTom gives the code and, for the US and Canada, the full name
+            address["countrySubdivision"] = name.replace(",", " ").split()[-1]
+            address["countrySubdivisionName"] = full[0]
+        results.append(
+            {
+                "type": "Geography",
+                "entityType": "Municipality",
+                "position": {"lat": 0.0, "lon": 0.0},
+                "address": address,
+            }
+        )
+    return {"summary": {"numResults": len(results)}, "results": results}
+
+
+def open_meteo_json(times: Sequence[int], weather: Callable[[int], tuple] | None = None) -> dict:
+    """One location of an Open-Meteo response; `weather(t)` gives (wind, gust, rain, showers, snow)."""
+    rows = [weather(t) if weather else (8.0, 15.0, 0.0, 0.0, 0.0) for t in times]
+    columns = list(zip(*rows)) if rows else [(), (), (), (), ()]
+    return {
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "hourly_units": {
+            "time": "unixtime",
+            "wind_speed_10m": "mp/h",
+            "wind_gusts_10m": "mp/h",
+            "rain": "inch",
+            "showers": "inch",
+            "snowfall": "inch",
+        },
+        "hourly": {
+            "time": list(times),
+            "wind_speed_10m": list(columns[0]),
+            "wind_gusts_10m": list(columns[1]),
+            "rain": list(columns[2]),
+            "showers": list(columns[3]),
+            "snowfall": list(columns[4]),
+        },
+    }
+
+
+def answer_open_meteo(
+    weather: Callable[[int], tuple] | None = None,
+    minute_limit: int | None = None,
+    add_callback: Callable[..., object] = responses.add_callback,
+) -> None:
+    """Makes `responses` answer every Open-Meteo request with one forecast per requested place for
+    every hour of the requested days. With `minute_limit`, it limits like Open-Meteo within one
+    minute: a request is refused once that many places were used, otherwise it is served in full."""
+    used = 0
+
+    def callback(request):
+        nonlocal used
+        form = {key: values[0] for key, values in parse_qs(request.body).items()}
+        latitudes = form["latitude"].split(",")
+        if minute_limit is not None:
+            if used >= minute_limit:
+                return 429, {}, json.dumps({"error": True, "reason": "Minutely API request limit exceeded."})
+            used += len(latitudes)
+        first, last = date.fromisoformat(form["start_date"]), date.fromisoformat(form["end_date"])
+        start = datetime(first.year, first.month, first.day, tzinfo=UTC)
+        times = [int((start + timedelta(hours=h)).timestamp()) for h in range(24 * ((last - first).days + 1))]
+        places = [open_meteo_json(times, weather) for _ in latitudes]
+        return 200, {}, json.dumps(places[0] if len(places) == 1 else places)
+
+    add_callback(responses.POST, FORECAST_ENDPOINT, callback=callback)
+
+
