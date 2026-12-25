@@ -170,3 +170,49 @@ def test_rate_limits_say_when_to_try_again(reason, current_time, retry_after, ph
     assert len(responses.calls) == 1 + len(waited)
 
 
+@responses.activate(registry=OrderedRegistry)
+def test_a_limit_that_resets_within_15_s_is_waited_out_instead_of_failing_the_plan():
+    responses.post(FORECAST_ENDPOINT, json={"error": True, "reason": MINUTELY}, status=429)
+    answer_open_meteo()  # after the count resets
+    waits: list[float] = []
+    forecasts = provider(current_time=datetime(2026, 10, 24, 18, 0, 50, tzinfo=UTC), waits=waits).hourly_forecasts(
+        POINTS, START, END
+    )
+    assert waits == [12]  # 2 s past the start of the next minute
+    assert forecasts[POINTS[0]].stamped(START) is not None
+    assert len(responses.calls) == 2
+
+
+@pytest.mark.parametrize("body", ["Too Many Requests", '["?"]', "null"])
+@responses.activate
+def test_a_rate_limit_answer_without_a_reason_is_handled(body):
+    responses.post(FORECAST_ENDPOINT, body=body, status=429, content_type="application/json")
+    with pytest.raises(ProviderBusy, match="per-minute limit"):
+        provider().hourly_forecasts(POINTS, START, END)
+
+
+@responses.activate
+def test_batches_fetched_before_a_rate_limit_stay_cached():
+    answer_open_meteo(minute_limit=100)  # the first batch of 200 is served, the next is refused
+    points = [(30 + i * 0.02, -100.0) for i in range(1200)]
+    with pytest.raises(ProviderBusy):
+        provider().hourly_forecasts(points, START, START)
+    assert batch_sizes() == [200, 1000]
+    answer_open_meteo()  # a minute later
+    provider().hourly_forecasts(points, START, START)
+    assert batch_sizes()[-1] == 1000  # only the rest is fetched again
+
+
+@responses.activate
+def test_trips_with_everything_cached_do_not_wait_for_another_trips_fetch():
+    answer_open_meteo()
+    shared = provider(fetch_turn_wait_s=0.05)
+    shared.hourly_forecasts(POINTS, START, END)
+    with shared._fetch_turn:  # another trip is fetching
+        assert shared.hourly_forecasts(POINTS, START, END)[POINTS[0]].stamped(START) is not None
+        with pytest.raises(ProviderBusy) as error:
+            shared.hourly_forecasts([(40.0, -100.0)], START, END)  # not cached: it has to wait, and gives up
+    assert error.value.retry_in_s == 5
+    assert len(responses.calls) == 1
+
+
