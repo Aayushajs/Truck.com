@@ -124,3 +124,41 @@ The UI should explain why a route was recommended. Show enough
 information for a user to compare routes rather than presenting only a
 single opaque score.
 
+Suggested route summary information:
+- Total distance
+- Estimated travel time and arrival time
+- Severe-risk miles
+- High-risk miles
+- Average risk
+- Checkpoint count
+- Overall risk summary
+- Recommendation status
+If a route contains a No Travel condition, make that condition highly
+visible. The supplied recommendation priority lists Severe miles, High
+miles, average risk, and travel time; document any additional No Travel
+handling rather than quietly changing the specified ranking algorithm.
+9. Frontend Requirements
+The React application should provide a clear, responsive interface for
+the complete trip-planning workflow.
+9.1 Trip form
+- Origin and destination inputs
+- Departure date and time
+- Load weight
+- Form validation
+- Clear loading and error feedback
+9.2 Route comparison
+- Display up to three route options.
+- Show distance, duration, ETA, and risk summaries.
+- Clearly identify the recommended route.
+- Allow the user to select a route and inspect its details.
+9.3 Interactive map
+Display:
+- Route alternatives with distinguishable route lines.
+- Selected route and its checkpoints.
+- Checkpoint markers and risk levels.
+- Useful map interactions such as zooming and selecting a checkpoint.
+The map should remain usable on common desktop and mobile screen sizes.
+9.4 Weather heatmap and forecast slider
+Provide a weather heatmap along the route corridor and a forecast-time
+slider covering 0--48 hours.
+
