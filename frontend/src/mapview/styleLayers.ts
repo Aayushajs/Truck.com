@@ -501,3 +501,9 @@ export function dotStyle({ zA, zB }: DotZoomRange): {
   }
 }
 
+const LEVEL_SCALE: ExpressionSpecification = [
+  'match', LEVEL_PROP,
+  0, LEVEL_SCALE_PX[0], 1, LEVEL_SCALE_PX[1], 2, LEVEL_SCALE_PX[2], 3, LEVEL_SCALE_PX[3], 4, LEVEL_SCALE_PX[4],
+  LEVEL_SCALE_PX.noData,
+]
+
