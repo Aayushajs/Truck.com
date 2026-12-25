@@ -55,3 +55,29 @@ class HeatCell:
     forecast_point: GeoPoint
 
 
+@dataclass(frozen=True, slots=True)
+class HeatmapGrid:
+    cell_size_deg: float
+    band_width_miles: float
+    grid_cells: tuple[HeatCell, ...]
+
+
+def cell_budget(checkpoint_forecast_points: int) -> int:
+    """What is left of the forecast locations for the heatmap after the 25-mile checkpoints took theirs."""
+    return max(MIN_CELL_BUDGET, FORECAST_LOCATION_TARGET - checkpoint_forecast_points)
+
+
+def finest_affordable_grid(route_lines: Sequence[Polyline], max_cells: int) -> HeatmapGrid:
+    """The finest of GRID_OPTIONS that needs at most `max_cells` cells (else the coarsest)."""
+    sampled_routes = [line.sampled_every(GRID_SAMPLE_SPACING_M) for line in route_lines]
+    *affordable_options, last_resort = GRID_OPTIONS
+    for option in affordable_options:
+        lattice = Lattice(option.cell_size_deg)
+        kept = lattice.cells_along(sampled_routes, option.band_width_miles * METERS_IN_MILE, stop_above=max_cells)
+        if kept is not None:
+            return HeatmapGrid(*option, lattice.heat_cells(kept, sampled_routes))
+    lattice = Lattice(last_resort.cell_size_deg)
+    kept = lattice.cells_along(sampled_routes, last_resort.band_width_miles * METERS_IN_MILE)
+    return HeatmapGrid(*last_resort, lattice.heat_cells(kept or set(), sampled_routes))
+
+
