@@ -414,3 +414,61 @@ main ones.
 
 ### Risk rules
 
+1. **Ranges.** The table's numbers are kept. "A up to B" includes A but not B; "A to B" includes both;
+   a value that falls in two levels goes to the higher one:
+
+   | | Low | Moderate | High | Severe | No Travel |
+   |---|---|---|---|---|---|
+   | Wind (mph) | below 25 | 25 up to 35 | 35 up to 45 | 45 up to 55 | 55 and above |
+   | Rain (in/hr) | below 0.10 | 0.10 up to 0.25 | 0.25 up to 0.50 | 0.50 to 1.00 | above 1.00 |
+   | Snow (in/hr) | below 0.5 | 0.5 up to 1.0 | 1.0 up to 2.0 | 2.0 to 3.0 | above 3.0 |
+
+2. **What is measured**. Wind is the sustained wind speed at 10 m; gusts are shown
+   for information only. Rain is liquid rain including showers. Snow is the snowfall rate. Open-Meteo
+   returns mph and inches directly. Its hourly rain, shower and snowfall amounts are totals for the
+   hour ending at that hour's timestamp, and are used as that hour's rate in in/hr (a checkpoint
+   takes them from the hour its ETA falls in, assumption 7). Rain plus showers
+   is rounded to 0.001 in (the forecast's precision) so a floating-point sum cannot slip below a
+   threshold.
+3. **Load rules**, applied exactly as written, on the wind ranges above: 45 up to
+   55 mph with a load above 30,000 lb is No Travel; 35 up to 45 mph with a load above 40,000 lb is
+   Severe; 55 mph and above is No Travel for any load. A checkpoint's risk is the worst of its wind
+   (after the load rules), rain and snow levels.
+4. **No data**. If wind, rain or snow is
+   missing for the hour, the risk is "No data", except when a known value is already No Travel,
+   because then nothing missing could change the result. Likewise, rain or showers above 1.00 in/hr
+   counts as No Travel even if the other value is missing, because the missing part can only add to it.
+
+### Checkpoints and ETAs
+
+5. **Sampling**. The interval is a setting: 10, 25 or 50 miles (default 25).
+   Checkpoints sit at the origin, every interval along the route, and at the destination. If the
+   destination is within 0.05 mi (about 80 m) of the last interval mark, it replaces that mark, since
+   miles are shown to 0.1 mi and both would show the same mile. Each checkpoint stands for the road
+   halfway to its neighbours; Severe, High and No Travel miles are counted that way.
+6. **ETA**. ETA = departure time + TomTom's travel time to that point. The travel
+   time comes from TomTom's progress data for the route: cumulative distance and travel time at
+   points along it, every 2 to 6 miles on average. Between two such points, time is interpolated
+   linearly, as TomTom documents. Guidance instructions were not used because they can be over
+   100 miles apart on interstates. TomTom uses historic traffic for the departure time. ETAs assume
+   continuous driving, with no rest breaks or hours-of-service limits. The truck is assumed to have
+   a speed limiter set to 68 mph: most fleets use limiters, most commonly set
+   between 66 and 70 mph, while TomTom's own truck speeds reach 75 to 80 mph on interstates with a
+   75 mph limit, which made ETAs too early. TomTom is told this maximum speed
+   (`vehicleMaxSpeed=109`, in km/h), and the ETAs still come from TomTom's travel times. Measured:
+   Dallas to Denver now averages 62 mph instead of 75 and arrives about an hour later (TomTom also
+   picks a shorter road at that speed), and Miami to Seattle takes 51 hours instead of 47. Roads
+   where TomTom's truck speeds are already below 68 mph are unchanged, and there TomTom can still
+   run a little above a lower truck limit: about 60 mph on California's I-5, where trucks are
+   limited to 55 mph, so ETAs on such roads stay slightly early.
+7. **Forecast hours.** Sustained wind is forecast for the hour itself, so a checkpoint takes it from
+   the forecast hour nearest its ETA (exactly half past rounds up). Rain, snow and gusts are totals
+   for the hour before each timestamp, so they come from the hour the ETA falls in: an ETA of 14:20
+   uses the wind at 14:00 and the rain and snow from 14:00 to 15:00. An ETA on the hour falls in the
+   hour that starts then, so a trip leaving at 14:00 starts with the rain and snow from 14:00 to
+   15:00. A checkpoint's card shows both times. Heatmap squares follow the same rule at the slider's
+   hour (always on the hour): the wind at that hour and the rain and snow of the hour that starts
+   then, so a square and a dot at the same moment read the same forecast. All time math is in UTC.
+8. **Forecast locations.** Checkpoint locations are snapped to a 0.02° grid (about 2 km) before the
+   forecast is requested, so nearby checkpoints share one forecast.
+
