@@ -16,3 +16,143 @@ import { BASEMAP } from './palette'
 import { TripMap } from './TripMap'
 import { truckWhere, truckPath } from './truckMotion'
 
+vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: '/worker.js' }))
+vi.mock('./styleLayers', async importOriginal => ({
+  ...(await importOriginal<typeof import('./styleLayers')>()),
+  addTripLayers: () => {}, // needs a real style
+  setDotZooms: () => {},
+  hideBaseNames: () => {},
+}))
+vi.mock('./daylight', async importOriginal => ({
+  ...(await importOriginal<typeof import('./daylight')>()),
+  applyDaylight: () => {}, // needs a real style too
+}))
+vi.mock('maplibre-gl', async importOriginal => {
+  const real = await importOriginal<typeof import('maplibre-gl')>()
+  class MockMap extends real.Evented {
+    container: HTMLElement
+    _canvasContainer = document.createElement('div')
+    canvas = document.createElement('canvas')
+    _camera = {
+      transform: {
+        width: 800,
+        height: 600,
+        getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }),
+        isLocationOccluded: () => false,
+      },
+    }
+    rotating = false // with two fingers and the keyboard, as only the 3D view allows
+    touchZoomRotate = { enableRotation: () => void (this.rotating = true), disableRotation: () => void (this.rotating = false) }
+    keyboard = { enableRotation() {}, disableRotation() {} }
+    dragRotate = { enable() {}, disable() {} }
+    cooperativeGestures = { enable() {}, disable() {} }
+    data = new Map<string, GeoJSON.FeatureCollection>()
+    states: { source: string; id: number; state: Record<string, boolean | number> }[] = []
+    constructor(options: { container: HTMLElement }) {
+      super()
+      this.container = options.container
+      this.canvas.tabIndex = 0
+      this._canvasContainer.append(this.canvas)
+      this.container.append(this._canvasContainer)
+      maps.push(this)
+    }
+    addControl(control: { onAdd?: (map: unknown) => HTMLElement }) {
+      if (control.onAdd) this.container.append(control.onAdd(this))
+      return this
+    }
+    resize() {
+      return this
+    }
+    camera = { center: { lng: -96, lat: 38 }, zoom: 3, bearing: 0, pitch: 0 }
+    /** Every camera move lands at once. */
+    jumpTo({ center, zoom, bearing, pitch }: CameraOptions) {
+      const at = center && real.LngLat.convert(center)
+      this.camera = {
+        center: at ?? this.camera.center,
+        zoom: zoom ?? this.camera.zoom,
+        bearing: bearing ?? this.camera.bearing,
+        pitch: pitch ?? this.camera.pitch,
+      }
+      return this
+    }
+    easeTo(to: CameraOptions) {
+      return this.jumpTo(to)
+    }
+    fitBounds(_: unknown, { bearing, pitch }: CameraOptions) {
+      return this.jumpTo({ bearing, pitch }) // where the bounds are doesn't matter here
+    }
+    getCenter() {
+      return this.camera.center
+    }
+    getZoom() {
+      return this.camera.zoom
+    }
+    getBearing() {
+      return this.camera.bearing
+    }
+    getPitch() {
+      return this.camera.pitch
+    }
+    panBy() {
+      return this
+    }
+    getContainer() {
+      return this.container
+    }
+    getCanvas() {
+      return this.canvas
+    }
+    getCanvasContainer() {
+      return this._canvasContainer
+    }
+    _getUIString() {
+      return 'Close popup'
+    }
+    project(at: [number, number] | { lng: number; lat: number }) {
+      const { lng, lat } = Array.isArray(at) ? { lng: at[0], lat: at[1] } : at
+      return new real.Point((lng + 110) * 40, (45 - lat) * 40)
+    }
+    styleGone = false // as MapLibre's map has no style while its WebGL context is lost
+    styles: string[] = [] // the styles set after the map was made
+    setStyle(url: string) {
+      this.styles.push(url)
+      return this
+    }
+    getSource(id: string) {
+      if (this.styleGone) return undefined
+      return { setData: (data: GeoJSON.FeatureCollection) => this.data.set(id, data) }
+    }
+    getLayer(id: string) {
+      if (this.styleGone) throw new TypeError("Cannot read properties of undefined (reading 'getLayer')")
+      return { id } // every layer is there: addTripLayers is left out above
+    }
+    hidden = new Set<string>()
+    setLayoutProperty(layer: string, property: string, value: unknown) {
+      if (this.styleGone) throw new TypeError("Cannot read properties of undefined (reading 'setLayoutProperty')")
+      if (property !== 'visibility') return
+      if (value === 'none') this.hidden.add(layer)
+      else this.hidden.delete(layer)
+    }
+    cleared: string[] = []
+    removeFeatureState({ source }: { source: string }) {
+      if (this.styleGone) throw new TypeError("Cannot read properties of null (reading 'removeFeatureState')")
+      this.cleared.push(source)
+    }
+    setFeatureState(feature: { source: string; id: number }, state: Record<string, boolean | number>) {
+      if (this.styleGone) throw new TypeError("Cannot read properties of null (reading 'setFeatureState')")
+      this.states.push({ ...feature, state })
+    }
+    queryRenderedFeatures(box: [[number, number], [number, number]]) {
+      if (this.styleGone) return []
+      const [[x0, y0], [x1, y1]] = box
+      return (this.data.get('checkpoints')?.features ?? []).filter(feature => {
+        const at = this.project((feature.geometry as GeoJSON.Point).coordinates as [number, number])
+        return at.x >= x0 && at.x <= x1 && at.y >= y0 && at.y <= y1
+      })
+    }
+    remove() {}
+  }
+  const maps: MockMap[] = []
+  return { ...real, MapLibreMap: MockMap, NavigationControl: class {}, setWorkerUrl: () => {}, __maps: maps }
+})
+
