@@ -59,3 +59,40 @@ describe('risk towers', () => {
   })
 })
 
+describe('solid trucks', () => {
+  const START = Date.parse('2026-10-25T14:00:00Z')
+  const HOUR = 3_600_000
+
+  /** Three routes from one start: A west, B east, C north. Each drives for 10 hours. */
+  function tracks() {
+    const ends = { A: [-107, 35], B: [-87, 35], C: [-97, 42] } as const
+    return (['A', 'B', 'C'] as const).map((id, i) => {
+      const r = makeRoute(id, { rank: [2, 1, 3][i] })
+      r.geometry = [[-97, 35], [...ends[id]]]
+      r.checkpoints = [makeCheckpoint({ mile: 0 }), makeCheckpoint({ mile: r.distance_miles, eta: new Date(START + 10 * HOUR).toISOString() })]
+      return truckPath(r)
+    })
+  }
+  const letters = (time: number, first: string | null, zoom = 5) =>
+    truckBodies(tracks(), time, zoom, first).features.flatMap(({ properties: p }) => (p.part === 'letter' ? [p.rid] : []))
+
+  it('are drawn once where they share a place: the best ranked, or the route pointed at', () => {
+    expect(letters(START, null)).toEqual(['B'])
+    expect(letters(START, 'C')).toEqual(['C'])
+  })
+
+  it('are all drawn once they have parted', () => {
+    expect(letters(START + 5 * HOUR, null)).toEqual(['B', 'A', 'C'])
+  })
+
+  it('keep their route’s id, which lights and dims them', () => {
+    const { features } = truckBodies(tracks(), START, 5, 'C')
+    expect(new Set(features.map(feature => feature.id))).toEqual(new Set([2]))
+  })
+
+  it('shrink on the ground as the map zooms in, to hold their size on the screen', () => {
+    const height = (zoom: number) =>
+      Math.max(...truckBodies(tracks(), START, zoom, null).features.map(({ properties: p }) => (p.part === 'letter' ? 0 : p.top)))
+    expect(height(6)).toBeCloseTo(height(5) / 2, 6)
+  })
+})
