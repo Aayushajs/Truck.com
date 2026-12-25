@@ -74,3 +74,40 @@ class TomTomGateway:
         return self._http_session.get(request_url, params=signed_pairs, timeout=time_left)
 
 
+def _failure(tomtom_service: TomTomService, reply: requests.Response) -> TripPlanningError:
+    http_status = reply.status_code
+    failure_code, explanation = _stated_failure(reply)
+    log.warning("TomTom %s failed: HTTP %s %s %s", tomtom_service, http_status, failure_code, explanation)
+    if http_status == 400 and failure_code == NO_ROUTE:
+        return NoTruckRoute(explanation)
+    if http_status == 400 and failure_code == UNREACHABLE_ROAD:
+        return NoTruckRoute(explanation, unreachable_end="destination" if "Destination" in explanation else "origin")
+    if http_status == 429:
+        return ProviderBusy(
+            f"The {tomtom_service} service is busy, or this server's free TomTom quota is used up. Please try again shortly.",
+            retry_in_s=10,
+        )
+    if http_status in (401, 403):
+        return ProviderError(
+            f"TomTom refused the {tomtom_service} request: the server's API key is invalid or its quota is used up."
+        )
+    if failure_code == TOO_SLOW or http_status == 504:
+        return ProviderTimeout(f"The {tomtom_service} service took too long to answer.")
+    return ProviderError(f"The {tomtom_service} service failed (HTTP {http_status}). Please try again.")
+
+
+def _stated_failure(reply: requests.Response) -> tuple[str, str]:
+    """The code and message of a TomTom error. Most are JSON objects; some are plain text or XML."""
+    try:
+        payload = reply.json()
+    except requests.JSONDecodeError:
+        payload = None
+    if not isinstance(payload, dict):
+        failure_code, explanation = "", reply.text[:300]
+    else:
+        stated = payload.get("detailedError")
+        stated = stated if isinstance(stated, dict) else {}
+        failure_code, explanation = (str(stated.get(part, "")) for part in ("code", "message"))
+    # The routing service names the real cause only in its message: "...: MAP_MATCHING_FAILURE: Origin (...)"
+    causes = [cause for cause in (UNREACHABLE_ROAD, NO_ROUTE, TOO_SLOW) if cause in explanation]
+    return (causes[-1] if causes else failure_code), explanation
