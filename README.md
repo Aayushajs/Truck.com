@@ -636,3 +636,155 @@ main ones.
 
 ### Interface
 
+27. **Why the route was picked.** The sentence under the recommendation is worked out in the browser
+    from the plan's own rounded values, in ranking order, comparing the first route with the second
+    only. It names the first measure where they differ ("Fewest High miles: 0 mi, against 25.0 mi on
+    Route A."), adds "Route C is 18 min faster." when drive time didn't decide and another route is at
+    least a minute faster (with its worst miles, unless the sentence has just given them), and marks that measure's row in the ranking table. Minutes are
+    counted between the drive times as shown (each rounded to the minute), so the sentence matches the
+    numbers on screen. If the browser's ordering ever disagreed with the server's ranking, the sentence
+    and the mark would be hidden rather than risk explaining the wrong thing.
+28. **Risk colours.** Green, yellow, orange, red and purple for Low to No Travel, the order the US
+    National Weather Service uses. From Moderate up each step is darker than the last, and the order
+    was checked for the three kinds of colour blindness. Every colour appears with its level's name,
+    and strips, dots and towers also grow with the level. No data dots are grey with a dark ring and,
+    when zoomed in, a question mark; Low dots get a thin dark ring. Zoomed far out, where checkpoints
+    crowd together, Low dots shrink further so they don't hide the route lines.
+29. **Spotlight.** One route at a time is drawn strongest: the recommended one, or the one the mouse
+    rests on, the keyboard focuses or a click or tap pins in the route list. While a route is pointed
+    at or pinned, the others fade. A click or tap only pins and unpins.
+30. **Route labels on the map.** Each route gets one letter plate, placed where it runs farthest
+    from the others. From zoom 7 its letter also appears along stretches no other route shares (at
+    least 5 km from any other). The origin and destination are ringed and labelled with the resolved
+    place names.
+31. **Trip summary.** After a plan, the form folds into a summary of the trip; "Change trip" reopens
+    it. A field's error message disappears as soon as that field is edited.
+32. **Display precision.** Wind to 0.1 mph, rain and snow to 0.001 in/hr: the forecast's own
+    precision, so a shown value never contradicts its level. The route list shows miles to 0.1, as the
+    ranking compares them, except 1,000 miles or more at one level, shown as whole miles so the columns
+    fit on phones.
+33. **Timing.** The browser waits up to 90 seconds for a plan. The loading message changes after 25
+    seconds. When a rate limit says to wait 2 minutes or less, the button stays off with a countdown;
+    longer waits show the message only. While a plan is worked out, the Plan routes button names the
+    server's steps in order, one every 2 seconds from the click, and stops on the last.
+    The server answers in one piece, so the steps are timed, not reported progress. Screen readers get
+    one status message instead of every step.
+34. **Keyboard and screen readers.** Every checkpoint is a row in a table below the ranking, with its
+    ETA, wind, rain, snow and risk as text, and its mile opens the same card on the map. Heat cells and
+    trucks have no text of their own; the slider says which hour they show, and the share of the
+    corridor at each level stands beside it.
+35. **Left out on purpose.** Permanent ETA labels along the lines, a Cancel button and details for
+    single heat cells: the requirements don't ask for them, and they would crowd the page.
+36. **Heatmap on the map.** Each cell is a square drawn under roads, boundaries and labels, so the map
+    stays readable, with routes and checkpoints on top. A cell takes its level's colour. Low is a faint
+    wash, so a corridor where everything is Low still shows; the other levels are nearly opaque. No
+    data cells are grey and hatched. The key puts a square beside each level's dot: dots are the risk at
+    each checkpoint's ETA, squares the risk at the slider's hour. Hills are shaded from public elevation
+    tiles (Terrain Tiles on AWS, no key).
+37. **Slider.** Every new plan starts it at +0 h. It moves an hour at a time to +48 h and shows the
+    local day and time of the forecast hour with its offset ("+7 h"). Moving it recolours only the
+    cells whose level changes and moves the trucks (41), at most once a frame. It lies over a chart of
+    how much of the corridor is above Low in each of the 48 hours, and the play button runs through
+    them.
+38. **Graphics.** The map asks the browser for its low-power GPU. On laptops with two GPUs, the faster
+    one (MapLibre's default) made the first frame after a few idle seconds stall for about a second
+    while the system switched GPUs. The flat map keeps the slider at 60 frames a second; zooming
+    can drop to about 30 on older built-in GPUs at Retina resolution, and Ride along in 3D ran at
+    about 40 on the laptop it was built on. MapLibre's own 3D terrain was tried and left out: with it the
+    ride fell to about 5 frames a second there, because each move of a truck redraws the land. The browser can take the map's
+    WebGL context away (after sleep, a GPU switch or with too many tabs open), leaving the map blank
+    until it gives the context back. MapLibre then rebuilds the map's style and data (or the app
+    loads the style again, if it hadn't finished loading), but not the colours and highlights the
+    app keeps per feature, so the app draws those again: the heat squares, the spotlighted route and
+    its truck, and the rings round the open card's dots, at the slider's current hour (the trucks go
+    straight there). Slider moves, spotlight changes and plans made while the map was blank are
+    drawn at the same time.
+39. **Place suggestions** *(an addition beyond the requirements, to make the form quicker to fill
+    in)*. From and To suggest cities as you type: once typing has paused for 350 ms and there are at
+    least 3 characters, the server asks TomTom's Search API for cities in the US, Canada and Mexico
+    (worldwide results put Denizli and The Hague ahead of Denver for "Den"). Nothing is looked up
+    for a value the field opens with, such as after "Change trip". Only places whose name starts with
+    what was typed are listed, so typing a whole name such as "Chicago, IL" leaves just that city:
+    - Case, accents and punctuation don't matter ("D.C." is "DC"); an apostrophe may be left out or
+      typed as a space ("OFallon", "Coeur d Alene").
+    - "St.", "Ste.", "Ft." and "Mt." in a city's name read as words ("St. Lo" finds Saint Louis), but
+      not after its comma, where MT is Montana.
+    - A typed comma ends the city's name: "Denver, C" lists Denver, CO but not Denver City, TX.
+    - The state or province may be written in full ("Denver, Colorado", "Toronto, Ontario"), using
+      TomTom's own names, and outside the US the country may replace it ("Toronto, Canada").
+
+    The list narrows at once as typing goes on, and a highlighted city stays highlighted when a
+    newer answer reorders the list. Arrow keys and Enter, or a click, pick a city, which fills in its
+    name; Enter with nothing highlighted sends the form and closes the list. Suggestions are only a
+    shortcut: whatever is typed is what the plan looks up (in the same three countries, 23), so picking
+    "Springfield, IL" plans from TomTom's match for that name. A lookup that fails just shows no
+    list. The Search API has its own free allowance, separate from geocoding and routing; nothing is
+    cached (assumption 24).
+40. **Checkpoint label on hover.** With a mouse or trackpad, resting on a checkpoint's dot shows a
+    small label with its route, mile, ETA and risk, so ETAs can be read off the map without a click; a
+    click opens the full card. The label lets the pointer through, stays hidden while the map is
+    dragged and isn't shown for a checkpoint the open card lists. Touch screens have no hover, so a
+    tap opens the card as before.
+41. **Trucks on the slider.** Each route has a truck where its ETAs put it at the slider's hour: at
+    the start until it leaves, then along the route (linearly in time between two checkpoints, placed
+    along the drawn line), and parked at the destination once it has arrived. The squares under a
+    truck are then the weather it drives through at that hour. The map shows the truck from above,
+    turned to the way the road heads, with the route's letter on its roof; a truck heading west is
+    drawn mirrored, so the letter never reads upside down. When the slider moves, the trucks drive
+    along their routes to the new hour, turning with the road, and settle in about half a second for an hour's step (under a second for
+    the full 48 hours). They jump straight there when the system asks for reduced motion, and a new
+    plan's trucks start in place. Trucks drive non-stop, as the ETAs do (assumption 6). The
+    recommended or spotlighted route's truck is dark and drawn on top; the others are grey and fade
+    with their routes. Trucks show only with the slider.
+42. **Overlapping checkpoints.** Where dots of several routes sit on top of each other (at the start
+    and the destination, and on roads the routes share), a click lists every route's checkpoint there
+    in one card: the dot clicked (the one on top, which the hover label names) and each other route's
+    dot whose centre is within 6 px of it, about a dot's radius. A route with several such dots gives
+    its nearest. Dots further apart aren't listed, as each can be clicked on its own. The spotlighted
+    route (29) comes first, then the others in ranking order; each checkpoint gets the same section a
+    single card has, with one close button at the top, and every listed dot is ringed. The order is
+    kept while the card is open. A list taller than the map scrolls inside the card, which keeps clear
+    of the map's edges as a single card does.
+43. **Current location** *(an addition)*. "Use my location" asks the browser for the position, then
+    Nominatim (OpenStreetMap) for its address, and fills that into From as text, so the API is
+    unchanged. Outside the US, Canada and Mexico, or when access is refused, it says so and the place
+    can be typed. A place typed meanwhile is kept.
+44. **3D view** *(an addition)*. The map starts tilted beside the page and flat on phones; the 3D button
+    switches. Squares above Low stand up as towers, by level, and rise and sink as the hour changes.
+    Trucks become solid models. Both are polygons MapLibre extrudes itself, so there is no 3D library.
+    Routes, dots and trucks are drawn over the towers, so a storm never hides the road. Where trucks
+    meet, only the spotlighted route's is drawn. Ride along keeps the camera behind that route's truck
+    and plays the forecast at a quarter of the speed. It ends when the truck arrives, or when the map is
+    dragged, which leaves the camera there; the forecast stops with it. Rain, snow and wind are drawn round the truck as heavy as the
+    forecast at the checkpoint it is passing, and not at all in calm, dry air.
+45. **Waiting** *(an addition)*. The page can be used before the map's code arrives: the map loads
+    behind the start page, with its style bundled and its first data requested early. On the start page the
+    highway scene goes through a day, about 7 seconds a scene: dawn, day, rain, snow, dusk and night. It is
+    decoration, not a forecast. The scene speeds up while a plan is worked out, and a small truck drives over the map until its first tiles are
+    drawn. Routes and dots don't wait for the tiles. The scenes are CSS and SVG, so there is no animation
+    library to download; they hold still when the system asks for reduced motion, and the scene on the
+    start page has a pause button.
+46. **Daylight** *(an addition)*. The map is lit for the sun's height and direction over the lit route's truck
+    at the slider's hour, worked out in the browser. Night is kept bright enough to read the map by, so it is an
+    impression, not a measure of visibility. Beside the slider's time the page says whether it is day, twilight
+    or night at the truck, because that time is in the reader's zone. Daylight plays no part in the risk.
+47. **Best time to leave** *(an addition)*. For each whole hour after the planned departure, as long as the
+    slowest route still arrives within the 48 hours of forecast, every checkpoint keeps its own level, moved
+    by as much as its heatmap square changes between the planned time and the shifted one. Departures are compared by No Travel, Severe, High and then Moderate miles,
+    and the soonest of the best is named. Drive times are taken as unchanged. The planned time shows
+    the plan's own levels. The squares are coarser than the checkpoints, so later hours are estimates, and the
+    page says so; "Plan for this time" sends a normal request, which
+    rates every checkpoint again and may differ. It makes no extra calls to TomTom or Open-Meteo.
+48. **Breaks** *(an addition)*. From 49 CFR 395.3, for one driver with a property-carrying truck who starts
+    rested: 30 minutes after 8 hours of driving, and 10 hours off after 11. The 60 and 70 hour limits, split
+    sleepers, teams and Canadian or Mexican rules are left out. Each stop is placed at the last checkpoint
+    reached before it is due, without looking for a truck stop there. The weather after each stop is estimated
+    as in 47. The ranking and the other ETAs stay non-stop (6).
+49. **Weather service warnings** *(an addition)*. The browser asks api.weather.gov for the alerts at up to 12
+    checkpoints of the shown route, so a small warning area between two of them can be missed. Those in force at
+    the ETA are listed; others are only counted. The service covers the US only. The warnings don't change the
+    risk or the ranking, and if the service doesn't answer the page says so.
+50. **Trip link** *(an addition)*. The trip travels after the link's #, which browsers don't send to servers.
+    Opening it fills the form in and plans nothing by itself; a departure that has passed becomes the next hour.
+    Each plan also puts its link in the address bar, so reloading keeps the trip.
+
