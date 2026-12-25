@@ -469,3 +469,81 @@ async function hoverOver(map: MockMap, point: { x: number; y: number }, buttons 
 const dotPosition = (map: MockMap, i: number) => map.project([A.checkpoints[i].lon, A.checkpoints[i].lat])
 const tooltipText = () => document.querySelector('.cp-tip .cp-tip-title')?.textContent ?? null
 
+describe('hover label', () => {
+  it('labels the dot under the mouse with its ETA and risk, and goes when the mouse leaves', async () => {
+    withViewport({ hover: true })
+    const map = await mountMap()
+    load(map)
+    await hoverOver(map, dotPosition(map, 1))
+    expect(tooltipText()).toBe('Route A, mile 25.0')
+    expect(document.querySelector('.cp-tip')?.textContent).toContain(`ETA ${showDayTime('2026-10-25T15:20:00Z')}`)
+    expect(document.querySelector('.cp-tip .pill-level')?.textContent).toBe('Moderate')
+    expect(map.getCanvas().style.cursor).toBe('pointer')
+    await hoverOver(map, dotPosition(map, 2))
+    expect(tooltipText()).toBe('Route A, destination (mile 50.0)')
+    expect(document.querySelectorAll('.cp-tip')).toHaveLength(1)
+    await hoverOver(map, { x: 5, y: 5 }) // no dot here
+    expect(tooltipText()).toBeNull()
+    await hoverOver(map, dotPosition(map, 1))
+    act(() => map.fire('mouseout'))
+    expect(tooltipText()).toBeNull()
+  })
+
+  it('gives way to the card', async () => {
+    withViewport({ hover: true })
+    const map = await mountMap()
+    load(map)
+    await hoverOver(map, dotPosition(map, 1))
+    tapDot(map, 1)
+    expect(tooltipText()).toBeNull() // the card opened in its place
+    await hoverOver(map, dotPosition(map, 1))
+    expect(tooltipText()).toBeNull() // the card already shows this checkpoint
+  })
+
+  it('goes when the mouse is pressed, as a drag may start, and stays away while a button is held', async () => {
+    withViewport({ hover: true })
+    const map = await mountMap()
+    load(map)
+    await hoverOver(map, dotPosition(map, 2))
+    expect(tooltipText()).toBe('Route A, destination (mile 50.0)')
+    act(() => map.fire('mousedown', { point: dotPosition(map, 2), originalEvent: new MouseEvent('mousedown', { buttons: 1 }) }))
+    expect(tooltipText()).toBeNull() // MapLibre sends no mousemove during a drag, so the press must hide it
+    await hoverOver(map, dotPosition(map, 2), 1)
+    expect(tooltipText()).toBeNull()
+  })
+
+  it('shows no label on touch screens, where a tap opens the card', async () => {
+    withViewport({})
+    const map = await mountMap()
+    load(map)
+    await hoverOver(map, dotPosition(map, 1))
+    expect(tooltipText()).toBeNull()
+    expect(map.getCanvas().style.cursor).toBe('pointer')
+  })
+
+  /** Routes A (recommended) and B ending at the same place, A's last dot Low and B's Severe. */
+  function sharedEnd(): TripPlan {
+    const a = makeRoute('A', { rank: 1 })
+    a.checkpoints = [makeCheckpoint({ mile: 0, lat: 33, lon: -97 }), makeCheckpoint({ mile: 50, lat: 37, lon: -103 })]
+    const b = makeRoute('B', { rank: 2, average: 0.5 })
+    b.checkpoints = [makeCheckpoint({ mile: 0, lat: 33, lon: -97 }), makeCheckpoint({ mile: 60, lat: 37, lon: -103, level: 3 })]
+    return makePlan([a, b])
+  }
+
+  it('names the dot drawn on top where two routes share a place', async () => {
+    withViewport({ hover: true })
+    const map = await mountMap({ plan: sharedEnd() })
+    load(map)
+    await hoverOver(map, map.project([-103, 37]))
+    expect(tooltipText()).toBe('Route B, destination (mile 60.0)') // B's Severe dot is drawn over A's Low one
+  })
+
+  it('names the pointed-at route’s dot where two routes share a place', async () => {
+    withViewport({ hover: true })
+    const map = await mountMap({ plan: sharedEnd(), spotlight: 'A' })
+    load(map)
+    await hoverOver(map, map.project([-103, 37]))
+    expect(tooltipText()).toBe('Route A, destination (mile 50.0)') // A's dots are drawn on top while it is pointed at
+  })
+})
+
