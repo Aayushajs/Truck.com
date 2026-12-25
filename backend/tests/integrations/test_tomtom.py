@@ -208,3 +208,48 @@ def test_the_rate_limit_retry_only_gets_the_time_that_is_left():
     assert 4 < retry < 5
 
 
+@pytest.mark.parametrize("body", ["<html>Service Unavailable</html>", '"Bad Gateway"', "null", "[]", ""])
+@responses.activate
+def test_error_bodies_that_are_not_json_objects_are_handled(body):
+    responses.get(ROUTE_URL, body=body, status=502, content_type="application/json")
+    with pytest.raises(ProviderError, match=r"routing service failed \(HTTP 502\)"):
+        request_routes()
+
+
+@pytest.mark.parametrize(
+    ("status", "expected", "message"),
+    [
+        (
+            403,
+            ProviderError,
+            "TomTom refused the place search request: the server's API key is invalid or its quota is used up.",
+        ),
+        (429, ProviderBusy, "The place search service is busy"),
+        (504, ProviderTimeout, "The place search service took too long to answer."),
+    ],
+)
+@responses.activate
+def test_place_search_errors_are_mapped_and_name_the_place_search(status, expected, message):
+    responses.get(GEOCODE_URL, body="<h1>Developer Inactive</h1>", status=status, content_type="text/xml")
+    with pytest.raises(expected) as error:
+        places().find_place("Dallas, TX")
+    assert error.value.message.startswith(message)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<html>not json</html>",
+        '{"results": [{"address": {"freeformAddress": "Dallas, TX"}}]}',  # no position
+        '{"results": [null]}',
+        '{"results": [{"position": {"lat": "north", "lon": 1}}]}',
+        "[]",
+    ],
+)
+@responses.activate
+def test_an_unusable_place_search_answer_is_a_provider_error(body):
+    responses.get(GEOCODE_URL, body=body, content_type="application/json")
+    with pytest.raises(ProviderError, match="place search service returned an unusable answer"):
+        places().find_place("Dallas, TX")
+
+
