@@ -461,3 +461,51 @@
   background: var(--risk-4);
 }
 
+.compare .is-decided :is(th, td) {
+  border-color: transparent;
+  background: var(--sign);
+  font-weight: 700;
+  color: #fff;
+}
+
+.compare .is-decided td {
+  box-shadow: -1px 0 var(--sign); /* columns end between pixels: no seam may show */
+}
+
+.compare .is-decided th {
+  padding-left: 12px;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.compare .is-decided td:last-child {
+  padding-right: 12px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.compare .is-decided :is(td)::before {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.compare-other {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.compare .compare-other tr:first-child > * {
+  border-top-color: var(--line-strong);
+}
+
+.compare .compare-other th[scope='rowgroup'] {
+  padding-top: 12px;
+  padding-bottom: 4px;
+  color: var(--ink-3);
+}
+
+.compare .compare-other tr:nth-child(2) > * {
+  border-top: 0;
+}
+
+.compare-other td {
+  font-weight: 500;
+}
+
