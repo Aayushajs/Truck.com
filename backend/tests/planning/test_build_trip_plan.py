@@ -207,3 +207,58 @@ def test_hours_past_the_forecast_horizon_are_no_data_with_a_warning():
     assert all(c["level"] == 0 for c in placed_checkpoints if c not in late)
 
 
+def test_a_trip_that_outlasts_the_forecast_warns_even_when_the_slider_does_not():
+    horizon = StubForecasts().last_forecast_hour(NOW)  # November 8, 23:00 UTC
+    departs_at = datetime(2026, 11, 6, 12, tzinfo=UTC)  # the slider ends on November 8 at noon
+    weather = StubForecasts(lambda point, hour: CALM if hour <= horizon else None)
+    result = plan(
+        weather,
+        routes=StubRoutes([COAST_TO_COAST]),
+        places=COASTS,
+        trip_origin="Seattle, WA",
+        trip_destination="Miami, FL",
+        departs_at=departs_at,
+    )
+    assert datetime.fromisoformat(result["heatmap"]["hours"][-1]) < horizon
+    assert "Forecasts end on Nov 8 at 23:00 UTC; from then on the map shows No data." in result["warnings"]
+    assert weather.requests[0][2] == horizon  # nothing past the horizon is asked for
+    assert result["routes"][0]["checkpoints"][-1]["level"] is None
+
+
+def test_the_same_place_twice_is_refused():
+    places = {"Dallas": place("Dallas, TX", DALLAS), "Dallas TX": place("Dallas, TX", DALLAS)}
+    with pytest.raises(InvalidTrip) as error:
+        plan(places=places, trip_origin="Dallas", trip_destination="Dallas TX")
+    assert set(error.value.field_messages) == {"destination"}
+
+
+def test_every_unknown_place_is_reported():
+    with pytest.raises(InvalidTrip) as error:
+        plan(trip_origin="Nowhere One", trip_destination="Nowhere Two")
+    assert set(error.value.field_messages) == {"origin", "destination"}
+
+
+@pytest.mark.parametrize(
+    ("unreachable_end", "expected"),
+    [
+        (None, "No truck route was found between Dallas, TX and Denver, CO."),
+        ("destination", "Denver, CO is not near a road"),
+        ("origin", "Dallas, TX is not near a road"),
+    ],
+)
+def test_no_route_errors_name_the_places(unreachable_end, expected):
+    with pytest.raises(NoTruckRoute) as error:
+        plan(routes=StubRoutes(ROUTES, main_error=NoTruckRoute("TomTom's own words", unreachable_end)))
+    assert error.value.message.startswith(expected)
+
+
+def test_a_failing_place_lookup_is_not_reported_as_an_unknown_place():
+    class HalfBroken(StubPlaces):
+        def find_place(self, typed_place):
+            if typed_place == "Denver, CO":
+                raise ProviderError("The place search service failed.")
+            return None
+
+    services = TripServices(HalfBroken(), StubRoutes(ROUTES), StubForecasts())
+    with pytest.raises(ProviderError):
+        build_trip_plan(request(trip_origin="Nowhere"), services, current_time=NOW)
