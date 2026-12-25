@@ -106,3 +106,61 @@ def test_a_departure_up_to_13_days_ahead_is_accepted(planned):
     assert post(valid(departure=departure(days=13, minutes=-1))).status_code == 200
 
 
+@pytest.mark.parametrize(
+    ("send", "status", "message"),
+    [
+        (lambda c: c.post(URL, '{"origin": "Dallas",}', content_type="application/json"), 400, "JSON parse error"),
+        (
+            lambda c: c.post(URL, "[" * 1_000_000 + "]" * 1_000_000, content_type="application/json"),
+            400,
+            "JSON parse error - the body is nested too deeply.",
+        ),
+        (lambda c: c.post(URL, [valid()], format="json"), 400, "Invalid data. Expected a dictionary, but got list."),
+        (lambda c: c.post(URL, json.dumps(valid()), content_type="text/plain"), 415, "Unsupported media type"),
+        (lambda c: c.get(URL), 405, 'Method "GET" not allowed.'),
+    ],
+)
+def test_requests_the_api_cannot_read_get_a_plain_error(planned, send, status, message):
+    response = send(APIClient())
+    assert response.status_code == status
+    assert list(response.json()) == ["error"]
+    assert response.json()["error"].startswith(message)
+    assert planned == []
+
+
+def test_missing_fields_are_all_reported(planned):
+    response = post({})
+    assert set(response.json()["fields"]) == {"origin", "destination", "departure", "load_lb"}
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "body"),
+    [
+        (
+            InvalidTrip("Couldn't find it.", field_messages={"origin": "Couldn't find it."}),
+            400,
+            {"error": "Couldn't find it.", "fields": {"origin": ["Couldn't find it."]}},
+        ),
+        (NoTruckRoute("No truck route was found."), 400, {"error": "No truck route was found."}),
+        (ProviderError("The weather service failed."), 502, {"error": "The weather service failed."}),
+        (ProviderTimeout("Too slow."), 504, {"error": "Too slow."}),
+        (
+            ProviderBusy("Try again in 42 seconds.", retry_in_s=42),
+            503,
+            {"error": "Try again in 42 seconds.", "retry_after_seconds": 42},
+        ),
+        (RuntimeError("bug"), 500, {"error": "Something went wrong while planning the trip. Please try again."}),
+    ],
+)
+def test_planning_failures_become_clear_error_responses(monkeypatch, error, status, body):
+    def failing_plan_trip(request, services):
+        raise error
+
+    monkeypatch.setattr(trip_plan_endpoint, "build_trip_plan", failing_plan_trip)
+    response = post(valid())
+    assert response.status_code == status
+    assert response.json() == body
+    if isinstance(error, ProviderBusy):
+        assert response["Retry-After"] == "42"
+
+
