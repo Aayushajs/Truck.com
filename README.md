@@ -371,3 +371,46 @@ field is the problem:
 `name` above; `also` lists other ways to write it, and `q` is the start of one of them (assumption
 39). `q` must be 3 to 200 characters (else 400); TomTom failures come back as above (502, 503, 504).
 
+## Questions
+
+<details>
+<summary><b>Why a route that is slower?</b></summary>
+
+Risk comes before drive time, as the assignment orders it. When risk decided, the sentence under the
+sign names the faster route, how much faster it is and what it would meet.
+
+</details>
+
+<details>
+<summary><b>Does it work outside the US?</b></summary>
+
+Trips can start and end in the US, Canada and Mexico. The weather service warnings and the break rules are
+for the US only.
+
+</details>
+
+<details>
+<summary><b>How far ahead can I plan?</b></summary>
+
+Up to 13 days. Forecasts reach about 15 days, and the map's slider covers 48 hours from departure.
+
+</details>
+
+<details>
+<summary><b>Is the weather on the start page real?</b></summary>
+
+No, that scene is decoration. Everything after **Plan routes** comes from the forecast.
+
+</details>
+
+
+## Assumptions
+
+Decisions the requirements leave open, with the reasons. [Key decisions](#key-decisions) sums up the
+main ones.
+
+<details>
+<summary>All 50, grouped by topic</summary>
+
+### Risk rules
+
