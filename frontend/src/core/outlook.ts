@@ -52,3 +52,54 @@ export interface Drive {
   miles: LevelMiles
 }
 
+/** When the truck passes a checkpoint, given its stops. */
+export function passes(checkpoint: RouteCheckpoint, departure: number, start: number, stops: OutlookStop[]): number {
+  const driven = Date.parse(checkpoint.eta) - departure
+  const paused = stops.reduce((sum, stop) => (stop.driven < driven ? sum + stop.lasts : sum), 0)
+  return start + driven + paused
+}
+
+/** A checkpoint's level at another time than the plan's: its own, moved by as much as its square moves. So at
+ * the planned time it is what the rest of the page shows, and a square that stays the same promises nothing. */
+function levelAt(checkpoint: RouteCheckpoint, time: number, read: ReturnType<typeof squareReader>): RiskLevel {
+  const { level, lon, lat } = checkpoint
+  const planned = Date.parse(checkpoint.eta)
+  if (level === null || time === planned) return level
+  const [before, after] = [read(lon, lat, planned), read(lon, lat, time)]
+  if (after === null) return null
+  return Math.min(4, Math.max(0, level + after - (before ?? level))) as RiskLevel
+}
+
+/** The checkpoint the truck is nearest to in time. */
+export function passing(checkpoints: RouteCheckpoint[], time: number): RouteCheckpoint | undefined {
+  let best: RouteCheckpoint | undefined
+  let least = Infinity
+  for (const checkpoint of checkpoints) {
+    const apart = Math.abs(Date.parse(checkpoint.eta) - time)
+    if (apart < least) [best, least] = [checkpoint, apart]
+  }
+  return best
+}
+
+/** One route driven from `start`, with these stops, through the forecast in the squares. */
+export function drive(plan: TripPlan, route: RouteOption, start: number, stops: OutlookStop[], read: ReturnType<typeof squareReader>): Drive {
+  const departure = Date.parse(plan.departure)
+  const miles: LevelMiles = { low: 0, moderate: 0, high: 0, severe: 0, no_travel: 0, no_data: 0 }
+  const levels = route.checkpoints.map(checkpoint => {
+    const level = levelAt(checkpoint, passes(checkpoint, departure, start, stops), read)
+    miles[level === null ? 'no_data' : LEVEL_KEYS[level]] += checkpoint.covered_miles
+    return level
+  })
+  const arrival = start + route.travel_time_s * 1000 + stops.reduce((sum, stop) => sum + stop.lasts, 0)
+  return { route, start, arrival, levels, miles }
+}
+
+/** Whether `a` meets less bad weather than `b`: fewer miles at the worst level they differ on, to a tenth. */
+export function safer(a: LevelMiles, b: LevelMiles): boolean {
+  const worst = RISKS.find(key => Math.abs(a[key] - b[key]) >= 0.05)
+  return worst !== undefined && a[worst] < b[worst]
+}
+
+/** Miles above Low. */
+export const riskyMiles = (miles: LevelMiles) => RISKS.reduce((sum, key) => sum + miles[key], 0)
+
