@@ -121,3 +121,63 @@
   visibility: hidden; /* it loads meanwhile */
 }
 
+/* MapLibre's folded credits set their own visibility, which would show through the start page. */
+.is-start .atlas .maplibregl-control-container {
+  display: none;
+}
+
+.is-start .brief {
+  position: relative;
+  max-width: none;
+  padding-top: 0;
+}
+
+.is-start .details {
+  max-width: none; /* in line with the form */
+}
+
+.is-start .highway {
+  margin: 0 calc(-1 * var(--gutter)) 24px;
+}
+
+@media (min-width: 960px) {
+  .is-start .brief {
+    --side: max(var(--gutter), calc((100% - 1120px) / 2));
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    padding: clamp(40px, calc((100dvh - 690px) / 2.4), 140px) var(--side) 270px; /* the truck drives below the form */
+  }
+
+  .is-start .highway {
+    margin: 0;
+  }
+
+  .is-start .brief > :not(.highway, .visually-hidden) {
+    position: relative; /* over the highway */
+  }
+
+  .is-start .masthead h1 {
+    font-size: clamp(52px, 5.4vw, 80px);
+    line-height: 1;
+    letter-spacing: -0.025em;
+    text-wrap: nowrap;
+  }
+
+  .is-start .masthead {
+    text-shadow: 0 1px 14px rgb(4 10 22 / 0.45); /* readable over every sky */
+  }
+
+  .is-start .masthead p {
+    max-width: 36em;
+    margin-top: 16px;
+    font-size: 20px;
+    line-height: 29px;
+    color: var(--ink);
+  }
+
+  .is-start .details {
+    max-width: 1120px;
+    padding-block: 24px 64px;
+  }
+}
