@@ -1,0 +1,46 @@
+/* Map chrome */
+
+.map {
+  background: var(--land); /* until the first tiles are in */
+}
+
+.map-problem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: min(320px, calc(100% - 32px));
+  padding: 16px;
+  transform: translate(-50%, -50%);
+  background: var(--paper);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+/* Overrides of MapLibre's own stylesheet: one class more specific, so they win in any load order. */
+.map-frame .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  color: #e4e8e2;
+  font: 13px/17px var(--font);
+  background-color: rgb(18 24 26 / 0.72);
+}
+
+.map-frame .maplibregl-ctrl-attrib a {
+  color: #e4e8e2;
+}
+
+.map-frame .maplibregl-canvas:focus-visible {
+  outline: 3px solid #fff; /* drawn inside: the map clips anything outside the canvas */
+  outline-offset: -3px;
+}
+
+/* The 3D switch: pressed in while the map is tilted. */
+.map-frame .view-control button {
+  font: 700 15px/1 var(--font);
+  color: var(--ink);
+}
+
+.map-frame .view-control button[aria-pressed='true'] {
+  background: var(--sign);
+  color: #fff;
+}
+
