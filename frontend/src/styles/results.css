@@ -419,3 +419,45 @@
   width: 34%;
 }
 
+.compare tbody tr > * {
+  border-top: 1px solid var(--line);
+}
+
+.compare tbody :is(th, td) {
+  padding: 8px 0 8px 12px;
+  line-height: 22px;
+}
+
+.compare tbody th {
+  padding-left: 0;
+}
+
+.compare tbody td {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.compare .is-quiet {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.compare :is(.is-level-2, .is-level-3, .is-level-4)::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--risk-2);
+  content: '';
+  forced-color-adjust: none;
+}
+
+.compare .is-level-3::before {
+  background: var(--risk-3);
+}
+
+.compare .is-level-4::before {
+  background: var(--risk-4);
+}
+
