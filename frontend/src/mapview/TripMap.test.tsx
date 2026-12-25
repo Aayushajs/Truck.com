@@ -901,3 +901,97 @@ describe('spotlight', () => {
   })
 })
 
+describe('3D view', () => {
+  const afterFrame = () => act(() => new Promise(resolve => requestAnimationFrame(resolve)))
+  const PADDING = () => ({ top: 0, bottom: 0, left: 0, right: 0 })
+
+  interface Options {
+    plan?: TripPlan
+    stacked?: boolean
+    riding?: boolean
+    onRide?: (riding: boolean) => void
+    requests?: CheckpointRequests
+  }
+  /** The map with a forecast on the slider: a Severe square at departure, which clears an hour later. */
+  async function mountWithHeat(options: Options = {}) {
+    const hour = makeHourSignal()
+    const squares = makeGrid()
+    squares.levels[0] = [3, 0]
+    const props = { plan: makePlan([A, B], { heatmap: squares }), spotlight: null, stacked: false, hour, padding: PADDING, ...options }
+    const view = render(<TripMap {...props} />)
+    const maps = ((await import('maplibre-gl')) as unknown as { __maps: MockMap[] }).__maps
+    const map = maps[maps.length - 1]
+    load(map)
+    return { map, hour, update: (next: Options) => view.rerender(<TripMap {...props} {...next} />) }
+  }
+  const button = () => screen.getByRole('button', { name: '3D view' })
+  const towers = (map: MockMap) => map.data.get('towers')?.features ?? []
+  const view = ({ camera: { pitch, bearing } }: MockMap) => ({ pitch, bearing })
+
+  it('stands the squares at risk up, and lies flat again at the press of its button', async () => {
+    withViewport({ reducedMotion: true }) // towers at their height at once
+    const { map } = await mountWithHeat()
+    expect(button().getAttribute('aria-pressed')).toBe('true')
+    expect(view(map)).toEqual(TILT)
+    expect(map.rotating).toBe(true)
+    // The Severe square, as a shaft and its cap; the Low one stays on the ground.
+    expect(towers(map).map(tower => tower.properties?.part)).toEqual(['shaft', 'cap'])
+    expect(map.hidden).toEqual(new Set(['trucks', 'trucks-spot'])) // solid trucks stand in for the flat ones
+
+    fireEvent.click(button())
+    expect(button().getAttribute('aria-pressed')).toBe('false')
+    expect(view(map)).toEqual(FLAT)
+    expect(map.rotating).toBe(false)
+    expect(towers(map)).toEqual([])
+    expect(map.hidden.has('trucks')).toBe(false)
+  })
+
+  it('lets the towers sink when the slider moves to a calm hour', async () => {
+    const { map, hour } = await mountWithHeat()
+    const height = () => (towers(map)[0]?.properties?.height as number | undefined) ?? 0
+    for (let frame = 0; frame < 120 && height() === 0; frame++) await afterFrame()
+    act(() => hour.set(1))
+    for (let frame = 0; frame < 120 && height() > 0; frame++) await afterFrame()
+    expect(towers(map)).toEqual([])
+  })
+
+  it('starts flat on a phone', async () => {
+    const { map } = await mountWithHeat({ stacked: true })
+    expect(button().getAttribute('aria-pressed')).toBe('false')
+    expect(view(map)).toEqual(FLAT)
+  })
+
+  it('has no button for a plan without a forecast to stand up', async () => {
+    await mountWithHeat({ plan: SAMPLE_PLAN })
+    expect(screen.queryByRole('button', { name: '3D view' })).toBeNull()
+  })
+
+  it('rides with the lit route’s truck, until the user takes the map', async () => {
+    withViewport({ reducedMotion: true }) // the camera is at the truck at once
+    const onRide = vi.fn()
+    const { map, update } = await mountWithHeat({ onRide })
+    act(() => map.fire('dragstart'))
+    expect(onRide).not.toHaveBeenCalled() // there is no ride to end
+    update({ onRide, riding: true })
+    await afterFrame()
+    const [lng, lat] = A.geometry[0] // both trucks wait at the start
+    expect(map.camera.center.lng).toBeCloseTo(lng, 6)
+    expect(map.camera.center.lat).toBeCloseTo(lat, 6)
+    expect([map.camera.zoom, map.camera.pitch]).toEqual([RIDE.zoom, RIDE.pitch])
+    act(() => map.fire('dragstart'))
+    expect(onRide.mock.calls).toEqual([[false]])
+    update({ onRide, riding: false })
+    expect(map.camera.center.lat).toBeCloseTo(lat, 6) // the camera stays where the user took it
+  })
+
+  it('opens a checkpoint asked for from the table, and gives the focus back when its card closes', async () => {
+    const requests = createCheckpointRequests()
+    await mountWithHeat({ requests })
+    const from = document.body.appendChild(document.createElement('button'))
+    act(() => requests.ask({ route: 0, index: 1, from }))
+    expect(popupTitle()).toBe('Route A, mile 25.0')
+    fireEvent.click(document.querySelector('.cp-popup:not(.is-closing) .cp-close')!)
+    expect(document.activeElement).toBe(from)
+    from.remove()
+  })
+})
