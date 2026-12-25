@@ -159,3 +159,55 @@ def test_a_cell_kept_for_the_band_takes_its_forecast_at_its_centre():
     assert all(cell.forecast_point == pytest.approx(center(cell)) for cell in band_only)
 
 
+def test_frames_start_at_departure_and_step_one_hour_to_48_hours():
+    departs_at = datetime(2026, 10, 25, 14, 20, tzinfo=UTC)
+    hours = slider_hours(departs_at)
+    assert len(hours) == 49
+    assert hours[0] == datetime(2026, 10, 25, 14, 0, tzinfo=UTC)  # nearest forecast hour
+    assert hours[48] == datetime(2026, 10, 27, 14, 0, tzinfo=UTC)
+    assert all(b - a == timedelta(hours=1) for a, b in zip(hours, hours[1:]))
+    assert slider_hours(datetime(2026, 10, 25, 14, 30, tzinfo=UTC))[0].hour == 15  # half past rounds up
+
+
+def test_frames_step_in_utc_across_a_daylight_saving_change():
+    departs_at = datetime(2026, 10, 31, 12, 0, tzinfo=ZoneInfo("America/New_York"))  # 16:00 UTC
+    hours = slider_hours(departs_at)
+    assert all(b - a == timedelta(hours=1) for a, b in zip(hours, hours[1:]))
+    assert hours[0] == datetime(2026, 10, 31, 16, 0, tzinfo=UTC)
+    assert hours[48] == datetime(2026, 11, 2, 16, 0, tzinfo=UTC)
+
+
+def test_rate_cells_apply_the_same_rules_and_load_as_checkpoints():
+    t0 = int(datetime(2026, 10, 25, 14, 0, tzinfo=UTC).timestamp())
+    # Wind at 14:00 and 15:00; the rain and snow of 14:00-15:00 are stamped 15:00, those of 15:00-16:00 16:00.
+    windy = HourlyForecast.from_columns(
+        unix_times=[t0, t0 + 3600, t0 + 7200],
+        sustained_wind_mph=[47.0, 10.0, 10.0],
+        peak_gust_mph=[60.0, 15.0, 15.0],
+        rain_in=[0.0, 0.0, 0.3],
+        showers_in=[0.0, 0.0, 0.0],
+        snow_in=[0.0, 0.0, None],
+    )
+    hours = [datetime(2026, 10, 25, 14, tzinfo=UTC), datetime(2026, 10, 25, 15, tzinfo=UTC)]
+    light_load = rate_cells([windy, UNFORECAST], hours, load_weight_lb=20_000)
+    heavy_load = rate_cells([windy, UNFORECAST], hours, load_weight_lb=35_000)
+    assert light_load == [[3, None], [None, None]]  # Severe wind; then snow is missing -> No data
+    assert heavy_load == [[4, None], [None, None]]  # load rule: 45-55 mph and > 30,000 lb -> No Travel
+
+
+def test_rate_cells_are_no_data_past_the_end_of_the_forecast():
+    t0 = int(datetime(2026, 10, 25, 14, 0, tzinfo=UTC).timestamp())
+    series = HourlyForecast.from_columns([t0, t0 + 3600], [5.0, 5.0], [8.0, 8.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0])
+    hours = [datetime(2026, 10, 25, 14, tzinfo=UTC), datetime(2026, 10, 25, 15, tzinfo=UTC)]
+    assert rate_cells([series], hours, load_weight_lb=0) == [[0], [None]]  # 15:00 needs the rain stamped 16:00
+
+
+def test_a_square_reads_the_same_forecast_hours_as_a_dot_at_that_moment():
+    # Heavy rain from 14:00 to 15:00 (stamped 15:00), none in the hour before (stamped 14:00).
+    t0 = int(datetime(2026, 10, 25, 14, 0, tzinfo=UTC).timestamp())
+    series = HourlyForecast.from_columns([t0, t0 + 3600], [5.0, 5.0], [8.0, 8.0], [0.0, 1.5], [0.0, 0.0], [0.0, 0.0])
+    moment = datetime(2026, 10, 25, 14, tzinfo=UTC)  # a trip leaving at 14:00: the slider's +0 h
+    at_dot = series.conditions_during(ForecastHours.for_moment(moment))
+    dot_level = rate_weather(at_dot.sustained_wind_mph, at_dot.rain_rate_in_hr, at_dot.snow_rate_in_hr, 0).level
+    assert dot_level is not None
+    assert rate_cells([series], [moment], load_weight_lb=0) == [[int(dot_level)]] == [[4]]  # No Travel rain, as the dot
