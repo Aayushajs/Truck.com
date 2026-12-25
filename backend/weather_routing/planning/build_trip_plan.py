@@ -30,3 +30,59 @@ GRID_SIZING_INTERVAL_MILES = 25  # the heatmap is sized against the default inte
 Forecasts = dict[GeoPoint, HourlyForecast]
 
 
+def build_trip_plan(
+    trip_request: TripRequest,
+    services: TripServices,
+    *,
+    started_at: float | None = None,
+    current_time: datetime | None = None,
+) -> TripPlan:
+    """`started_at` is the time.monotonic() reading when the request arrived; it bounds the route search."""
+    started_at = time.monotonic() if started_at is None else started_at
+    current_time = datetime.now(UTC) if current_time is None else current_time
+
+    trip_origin, trip_destination = _find_ends(services.places, trip_request)
+    routes_searched = _search_routes(services, trip_request, trip_origin, trip_destination, started_at)
+    routes_found = time.monotonic()
+
+    placed_checkpoints = [
+        place_checkpoints(lettered_route.route.path, trip_request.departs_at, trip_request.checkpoint_spacing_miles)
+        for lettered_route in routes_searched.options
+    ]
+    grid = _heat_grid(routes_searched.options)
+    hours = slider_hours(trip_request.departs_at)
+    forecasts, forecast_warnings = _fetch_forecasts(services, placed_checkpoints, grid, hours, current_time)
+    forecasts_fetched = time.monotonic()
+
+    rated_routes = [
+        _rate_route(option, checkpoints_on_route, forecasts, trip_request.load_weight_lb)
+        for option, checkpoints_on_route in zip(routes_searched.options, placed_checkpoints)
+    ]
+    cell_forecasts = [forecasts[forecast_location(heat_cell.forecast_point)] for heat_cell in grid.grid_cells]
+    finished_plan = TripPlan(
+        request=trip_request,
+        trip_origin=trip_origin,
+        trip_destination=trip_destination,
+        routes=rated_routes,
+        recommendation=recommend_route(
+            [
+                RouteCandidate(
+                    rated_route.option.route_letter, rated_route.exposure, rated_route.option.route.duration_s
+                )
+                for rated_route in rated_routes
+            ]
+        ),
+        risk_heatmap=Heatmap(grid, hours, rate_cells(cell_forecasts, hours, trip_request.load_weight_lb)),
+        cautions=[*routes_searched.cautions, *forecast_warnings],
+    )
+    log.info(
+        "Planned a trip with %d routes and %d forecast locations: routes %.1f s, forecasts %.1f s, rating %.1f s",
+        len(rated_routes),
+        len(forecasts),
+        routes_found - started_at,
+        forecasts_fetched - routes_found,
+        time.monotonic() - forecasts_fetched,
+    )
+    return finished_plan
+
+
