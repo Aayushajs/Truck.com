@@ -280,3 +280,45 @@
   }
 }
 
+.stretch-0 {
+  height: 7px;
+  background: var(--risk-0);
+}
+
+.stretch-1 {
+  height: 12px;
+  background: var(--risk-1);
+}
+
+.stretch-2 {
+  height: 18px;
+  background: var(--risk-2);
+}
+
+.stretch-3 {
+  height: 23px;
+  background: var(--risk-3);
+}
+
+.stretch-4 {
+  height: 29px;
+  background: var(--risk-4);
+}
+
+.stretch-none {
+  height: 12px;
+  background: var(--hatch), var(--no-data);
+}
+
+.strip-hour {
+  position: absolute;
+  z-index: 1;
+  top: -2px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  pointer-events: none;
+}
+
