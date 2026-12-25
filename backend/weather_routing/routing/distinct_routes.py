@@ -86,3 +86,106 @@ class _ComparedRoute:
     footprint: RouteFootprint
 
 
+class DistinctRouteSearch:
+    """One trip's search. `started_at` is the `read_clock()` reading when the trip request started."""
+
+    def __init__(
+        self,
+        provider: TruckRouteProvider,
+        trip_origin: LocatedPlace,
+        trip_destination: LocatedPlace,
+        departs_at: datetime,
+        started_at: float,
+        read_clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._provider = provider
+        self._query = RouteQuery(trip_origin.position, trip_destination.position, departs_at)
+        self._stays_in_one_country = (
+            bool(trip_origin.country_iso) and trip_origin.country_iso == trip_destination.country_iso
+        )
+        self._started_at = started_at
+        self._read_clock = read_clock
+        self._shortlist = _Shortlist()
+        self._cautions: list[str] = []
+
+    def run(self) -> DistinctRoutes:
+        truck_routes = self._ask_with_alternatives()
+        # A long trip's first answer can come after the 14 s; its detour search then still gets two rounds.
+        search_until = max(self._started_at + DETOUR_DEADLINE_S, self._read_clock() + DETOUR_TIME_AFTER_FIRST_ANSWER_S)
+        if not truck_routes:
+            raise ProviderError("The routing service returned no route.")
+        for found_route in truck_routes:
+            if self._shortlist.missing:
+                self._shortlist.accept_if_distinct(found_route, RouteFootprint(found_route.line), RouteSource.TOMTOM)
+        if self._shortlist.missing:
+            self._add_detours(search_until)
+        return DistinctRoutes(self._shortlist.options, self._cautions)
+
+    def _ask_with_alternatives(self) -> list[TruckRoute]:
+        try:
+            return self._provider.request_routes(replace(self._query, alternatives_wanted=2), ALTERNATIVES_TIMEOUT_S)
+        except ProviderTimeout:
+            self._cautions.append("TomTom could not compute alternative routes in time.")
+            return self._provider.request_routes(self._query, SINGLE_ROUTE_TIMEOUT_S)
+
+    def _add_detours(self, search_until: float) -> None:
+        slower_routes: list[_ComparedRoute] = []
+        ran_out_of_time = self._try_detour_areas(search_until, slower_routes)
+        self._fill_up_with(slower_routes)
+        if self._shortlist.missing:
+            found_count = len(self._shortlist.options)
+            shortage = f"Only {found_count} distinct route{'s' if found_count > 1 else ''} could be found"
+            self._cautions.append(f"{shortage} within the time limit." if ran_out_of_time else f"{shortage}.")
+
+    def _try_detour_areas(self, search_until: float, slower_routes: list[_ComparedRoute]) -> bool:
+        """Asks for detours in rounds until there are enough routes. Distinct routes that are much slower
+        than the fastest one go to `slower_routes`. Returns whether time ran out first."""
+        shortlist = self._shortlist
+        untried = detour_areas(shortlist.fastest.line, [option.route.line for option in shortlist.options])
+        while shortlist.missing and untried:
+            time_left = search_until - self._read_clock()
+            if time_left < SHORTEST_ROUND_S:
+                return True
+            round_size = min(DETOURS_PER_ROUND_LIMIT, 2 * shortlist.missing)
+            this_round, untried = untried[:round_size], untried[round_size:]
+            for found_route in self._request_detours(this_round, time_left - ROUTE_CHECK_RESERVE_S):
+                if not backtracks(found_route.line):
+                    self._sort_in(_ComparedRoute(found_route, RouteFootprint(found_route.line)), slower_routes)
+        return False
+
+    def _sort_in(self, detour: _ComparedRoute, slower_routes: list[_ComparedRoute]) -> None:
+        shortlist = self._shortlist
+        if detour.route.duration_s <= ACCEPTABLE_SLOWDOWN * shortlist.fastest.duration_s:
+            shortlist.accept_if_distinct(detour.route, detour.footprint, RouteSource.VIA_POINT)
+        elif detour.footprint.is_distinct_from(
+            [*shortlist.footprints, *(slower.footprint for slower in slower_routes)]
+        ):
+            slower_routes.append(detour)
+
+    def _fill_up_with(self, slower_routes: list[_ComparedRoute]) -> None:
+        shortlist = self._shortlist
+        for slower in sorted(slower_routes, key=lambda candidate: candidate.route.duration_s):
+            if shortlist.accept_if_distinct(slower.route, slower.footprint, RouteSource.VIA_POINT):
+                slowdown = slower.route.duration_s / shortlist.fastest.duration_s
+                self._cautions.append(
+                    f"Route {shortlist.options[-1].route_letter} takes {slowdown:.1f} times as long as the fastest route; "
+                    "no quicker distinct route was found."
+                )
+
+    def _request_detours(self, areas: Sequence[DetourArea], time_limit_s: float) -> list[TruckRoute]:
+        """The routes through these areas, requested in parallel; areas whose request failed are left out."""
+
+        def request_detour(area: DetourArea) -> TruckRoute | None:
+            route_query = replace(self._query, through=area, avoid_border_crossings=self._stays_in_one_country)
+            try:
+                truck_routes = self._provider.request_routes(route_query, time_limit_s)
+            except TripPlanningError as failure:
+                log.info("No route through a detour area: %s", failure.message)
+                return None
+            except Exception:  # one broken detour must not fail the whole trip
+                log.exception("A route request through a detour area failed")
+                return None
+            return truck_routes[0] if truck_routes else None
+
+        with ThreadPoolExecutor(max_workers=len(areas)) as executor:
+            return [found_route for found_route in executor.map(request_detour, areas) if found_route is not None]
