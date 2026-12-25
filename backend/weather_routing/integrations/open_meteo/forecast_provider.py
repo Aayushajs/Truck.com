@@ -114,3 +114,46 @@ class OpenMeteoForecastProvider:
             return self._api.fetch(forecast_spots, utc_days)
 
 
+def _last_forecast_day(current_time: datetime) -> date:
+    return current_time.astimezone(UTC).date() + timedelta(days=FORECAST_WINDOW_DAYS - 1)
+
+
+def _request_batches(forecast_spots: Sequence[GeoPoint]) -> list[Sequence[GeoPoint]]:
+    """Batches of at most 1,000 locations, the smallest first. Open-Meteo refuses a request only once
+    600 locations were used in the current minute, so in a fresh minute 1,001 to 1,599 locations all
+    get through when the small batch goes first."""
+    batch_size = LOCATIONS_PER_REQUEST_LIMIT
+    first_day = len(forecast_spots) % batch_size
+    full_batches = [
+        forecast_spots[start_index : start_index + batch_size]
+        for start_index in range(first_day, len(forecast_spots), batch_size)
+    ]
+    return [forecast_spots[:first_day], *full_batches] if first_day else full_batches
+
+
+def _read_cache(forecast_spots: Sequence[GeoPoint], utc_days: Sequence[date]) -> dict[str, ForecastDayColumns]:
+    return cache.get_many(
+        [_cache_key(forecast_spot, utc_day) for forecast_spot in forecast_spots for utc_day in utc_days]
+    )
+
+
+def _missing(
+    forecast_spots: Sequence[GeoPoint], utc_days: Sequence[date], cached: dict[str, ForecastDayColumns]
+) -> list[GeoPoint]:
+    return [
+        forecast_spot
+        for forecast_spot in forecast_spots
+        if any(_cache_key(forecast_spot, utc_day) not in cached for utc_day in utc_days)
+    ]
+
+
+def _cache_key(forecast_spot: GeoPoint, utc_day: date) -> str:
+    return f"open-meteo:{forecast_spot[0]:.2f},{forecast_spot[1]:.2f}:{utc_day.isoformat()}"
+
+
+def _joined(utc_days: Sequence[ForecastDayColumns]) -> HourlyForecast:
+    """The days of one location's forecast as one forecast."""
+    times, wind, gusts, rain, shower_columns, snow = (
+        [hour_value for utc_day in utc_days for hour_value in utc_day[start_index]] for start_index in range(6)
+    )
+    return HourlyForecast.from_columns(times, wind, gusts, rain, shower_columns, snow)
