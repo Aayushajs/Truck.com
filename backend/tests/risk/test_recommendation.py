@@ -115,3 +115,64 @@ def test_a_route_without_any_forecast_ranks_after_routes_with_data():
     assert ids(order_by_preference([unknown, with_high, unsafe])) == ["B", "C", "A"]
 
 
+def test_order_does_not_depend_on_input_order():
+    routes = [
+        route("A", [(LOW, 50), (MODERATE, 50)], hours=12),
+        route("B", [(LOW, 50), (MODERATE, 50)], hours=11),
+        route("C", [(LOW, 51), (MODERATE, 49)], hours=13),
+    ]
+    orders = {tuple(ids(order_by_preference(list(p)))) for p in permutations(routes)}
+    assert orders == {("C", "B", "A")}
+
+
+def test_recommendation_without_warnings_when_the_best_route_is_safe_and_forecast():
+    result = recommend_route([route("A", [(LOW, 90), (NO_TRAVEL, 3)]), route("B", [(LOW, 90), (SEVERE, 7)])])
+    assert result.route_letter == "B"
+    assert result.cautions == ()
+
+
+def test_when_every_route_has_no_travel_miles_the_least_bad_is_recommended_with_a_warning():
+    routes = [route(name, [(LOW, 100), (NO_TRAVEL, miles)]) for name, miles in (("A", 30), ("B", 4), ("C", 9))]
+    result = recommend_route(routes)
+    assert result.route_letter == "B"
+    assert result.cautions == (
+        "Every route has No Travel conditions. Route B is the least bad option, but travel is not advised.",
+    )
+
+
+def test_a_single_unsafe_route_gets_its_own_warning():
+    result = recommend_route([route("A", [(LOW, 100), (NO_TRAVEL, 5)])])
+    assert result.cautions == ("Route A has No Travel conditions. Travel is not advised.",)
+
+
+def test_missing_forecast_miles_on_the_recommended_route_are_flagged():
+    result = recommend_route([route("A", [(LOW, 400), (None, 187.5)]), route("B", [(LOW, 500), (NO_TRAVEL, 20)])])
+    assert result.route_letter == "A"
+    assert result.cautions == ("No forecast for 187.5 mi of Route A; the risk there is unknown.",)
+
+
+def test_no_forecast_for_any_route_is_flagged():
+    result = recommend_route([route("A", [(None, 100)], hours=3), route("B", [(None, 100)], hours=2)])
+    assert result.route_letter == "B"
+    assert result.cautions == ("No forecast is available, so the weather risk is unknown.",)
+    assert recommend_route([route("A", [(None, 100)])]).cautions == result.cautions
+
+
+def test_an_unsafe_route_that_is_the_only_one_with_a_forecast_says_so():
+    result = recommend_route([route("A", [(LOW, 100), (NO_TRAVEL, 5)]), route("B", [(None, 100)])])
+    assert result.route_letter == "A"
+    assert result.cautions == (
+        "Route A has No Travel conditions, and there is no forecast for the other routes. Travel is not advised.",
+    )
+
+
+def test_unsafe_warning_is_limited_to_routes_with_a_forecast():
+    routes = [
+        route("A", [(LOW, 100), (NO_TRAVEL, 5)]),
+        route("B", [(LOW, 100), (NO_TRAVEL, 9)]),
+        route("C", [(None, 100)]),
+    ]
+    assert recommend_route(routes).cautions == (
+        "Every route with forecast data has No Travel conditions. Route A is the least bad option, "
+        "but travel is not advised.",
+    )
