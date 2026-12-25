@@ -63,3 +63,54 @@ function paintBadge(kind: 'rec' | 'alt', side: (typeof BADGE_SIDES)[number]): Im
   return context.getImageData(0, 0, width, height)
 }
 
+/** The plate outline: a rounded square with a pointer centred under it, shrunk by `inset`. */
+function badgeOutline(context: CanvasRenderingContext2D, inset: number): void {
+  const { body, radius, pointer, pointerBase, margin } = BADGE
+  const left = margin + inset
+  const top = margin + inset
+  const right = margin + body - inset
+  const bottom = margin + body - inset
+  const r = radius - inset
+  const middle = margin + body / 2
+  const baseHalfWidth = pointerBase / 2 - inset
+  context.beginPath()
+  context.moveTo(left + r, top)
+  context.arcTo(right, top, right, bottom, r)
+  context.arcTo(right, bottom, left, bottom, r)
+  context.lineTo(middle + baseHalfWidth, bottom)
+  context.lineTo(middle, bottom + pointer - inset)
+  context.lineTo(middle - baseHalfWidth, bottom)
+  context.arcTo(left, bottom, left, top, r)
+  context.arcTo(left, top, right, top, r)
+  context.closePath()
+}
+
+const TRUCK_PX_PER_UNIT = 1.2 // CSS px per unit of the top-down truck's 40 x 16 grid: about 48 x 19 px
+const TRUCK_OUTLINE_PX = 1.5 // CSS px of white round the truck, so it stands out on lines, dots and squares
+const ROUTE_LETTERS = ['A', 'B', 'C'] // the API names routes A to C
+const LETTER_UNITS = 10 // grid units, about 12 px
+const LETTER_FAMILY = "Barlow, system-ui, sans-serif"
+
+type TruckTone = 'ink' | 'other'
+
+const truckSpriteId = (colour: TruckTone, west: boolean, letter: string) => `truck-${colour}-${west ? 'w' : 'e'}-${letter}`
+
+/** The icon-image expression for a truck layer: each feature's truck by its route letter (rid) and the
+ * image it is drawn from (west). */
+export function truckSprite(colour: TruckTone): ExpressionSpecification {
+  return ['concat', `truck-${colour}-`, ['case', ['boolean', ['get', 'west'], false], 'w', 'e'], '-', ['get', 'rid']]
+}
+
+/** Trucks seen from above, heading east and west, with each route's letter on the trailer's roof: dark for
+ * the spotlighted route, grey for the others. The map turns them to the road (truckMotion.ts, truckPlacement). */
+export function addTruckSprites(map: MapLibreMap): void {
+  for (const colour of ['ink', 'other'] as const) {
+    for (const west of [false, true]) {
+      for (const letter of ROUTE_LETTERS) {
+        const image = paintTruck(TONE[colour], west, letter)
+        if (image) map.addImage(truckSpriteId(colour, west, letter), image, { pixelRatio: SPRITE_SCALE })
+      }
+    }
+  }
+}
+
