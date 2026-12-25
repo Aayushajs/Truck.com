@@ -92,3 +92,50 @@
   box-shadow: inset 0 0 0 1px var(--error);
 }
 
+/* From and To, joined by the button that swaps them. */
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  column-gap: 8px;
+  row-gap: 16px;
+}
+
+.places > .field {
+  grid-column: 1;
+}
+
+.swap {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+  transition:
+    background-color 120ms,
+    color 120ms;
+}
+
+.swap:hover {
+  background: var(--wash-strong);
+  color: var(--ink);
+}
+
+.swap svg {
+  transition: transform 220ms var(--ease);
+}
+
+.swap:active svg {
+  transform: rotate(180deg);
+}
+
+/* City suggestions under From and To: a list over the fields below, never a forced choice. */
+.place-field {
+  position: relative;
+}
+
