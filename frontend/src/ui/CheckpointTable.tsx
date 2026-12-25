@@ -88,3 +88,25 @@ export const CheckpointTable = memo(function CheckpointTable({ route, onOpen }: 
   )
 })
 
+function FilterButton({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={pressed} onClick={onClick}>
+      {children}
+    </button>
+  )
+}
+
+/** "Sun, 9:00 AM": the zone is on the sign and in the card. */
+function shortEta({ eta }: RouteCheckpoint): string {
+  return showDayTime(eta).replace(/\s\S+$/u, '')
+}
+
+/** A value cut (not rounded) to `digits`, so one just under a limit never reads as having reached it; the
+ * card has it in full. */
+function amount(value: number | null, digits: number): string {
+  if (value === null) return 'No data'
+  if (value === 0) return '0'
+  const scale = 10 ** digits
+  const cut = Math.floor(value * scale + 1e-9) / scale
+  return cut === 0 ? `<${(1 / scale).toFixed(digits)}` : cut.toFixed(digits)
+}
