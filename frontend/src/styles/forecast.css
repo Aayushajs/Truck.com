@@ -287,3 +287,53 @@
   margin: 0 calc(var(--thumb) / 2);
 }
 
+.heat-tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 6px;
+  margin-left: -0.5px;
+  background: var(--line-strong);
+}
+
+.heat-tick-label {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .corridor-now div {
+    justify-content: space-between;
+  }
+
+  .corridor-now {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px 16px;
+  }
+
+  .heat-readout {
+    flex: 1 1 0; /* beside the play button */
+    min-width: min-content;
+  }
+
+  .heat-time {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  .heat-light {
+    white-space: nowrap;
+  }
+
+  .ride {
+    padding: 0 12px 0 10px;
+  }
+}
