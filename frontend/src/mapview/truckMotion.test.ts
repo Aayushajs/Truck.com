@@ -84,3 +84,50 @@ describe('a route’s truck', () => {
   })
 })
 
+describe('truck features', () => {
+  it('give each route’s truck its route index as id, with its letter, rank and pose', () => {
+    const a = eastbound()
+    const b = { ...eastbound(), id: 'B', rank: 2, geometry: [...eastbound().geometry].reverse() }
+    const features = truckPoints([truckPath(a), truckPath(b)], at('2026-10-25T14:30:00Z')).features
+    const summary = features.map(({ id, properties: { rid, rank, west, rotate } }) => [id, rid, rank, west, Math.round(rotate)])
+    expect(summary).toEqual([
+      [0, 'A', 1, false, 0], // heading east
+      [1, 'B', 2, true, 0], // heading west
+    ])
+  })
+
+  it('leave out a route with no line to drive along', () => {
+    const empty = { ...eastbound(), geometry: [] }
+    const features = truckPoints([truckPath(empty), truckPath(eastbound())], at('2026-10-25T14:30:00Z')).features
+    expect(features.map(f => f.id)).toEqual([1])
+  })
+})
+
+describe('driving to the slider’s hour', () => {
+  const HOUR = 3_600_000
+  const FRAME = 16 // ms
+
+  it('covers most of the way at first, then slows as it nears', () => {
+    const first = easeToward(0, HOUR, FRAME)
+    const second = easeToward(first, HOUR, FRAME)
+    expect(first).toBeGreaterThan(0)
+    expect(second - first).toBeLessThan(first)
+    expect(second).toBeLessThan(HOUR)
+  })
+
+  it('arrives exactly within a second of frames, never overshooting, and drives back as well', () => {
+    let time = 0
+    for (let frame = 0; frame < 60 && time !== HOUR; frame++) {
+      const next = easeToward(time, HOUR, FRAME)
+      expect(next).toBeGreaterThan(time)
+      expect(next).toBeLessThanOrEqual(HOUR)
+      time = next
+    }
+    expect(time).toBe(HOUR)
+    expect(easeToward(HOUR, 0, FRAME)).toBeLessThan(HOUR)
+  })
+
+  it('stays put while no time passes', () => {
+    expect(easeToward(0, HOUR, 0)).toBe(0)
+  })
+})
