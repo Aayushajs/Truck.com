@@ -745,3 +745,15 @@ describe('trucks', () => {
   })
 })
 
+describe('waiting for the map', () => {
+  it('shows the little truck until the first tiles are drawn', async () => {
+    const map = await mountMap()
+    const loader = () => document.querySelector('.map-loader')
+    expect(loader()).not.toBeNull()
+    act(() => map.fire('sourcedata', { tile: {}, sourceId: 'relief', isSourceLoaded: true }))
+    expect(loader()).not.toBeNull() // shaded relief alone is not a map
+    act(() => map.fire('sourcedata', { tile: {}, sourceId: 'openmaptiles', isSourceLoaded: true }))
+    expect(loader()).toBeNull()
+  })
+})
+
