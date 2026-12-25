@@ -139,3 +139,58 @@
   position: relative;
 }
 
+.place-list {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--wash-strong);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow);
+  animation: drop-in 140ms var(--ease) both;
+}
+
+.place-option {
+  padding: 9px 10px;
+  border-radius: 4px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.place-option.is-active {
+  background: var(--sign);
+  color: #fff;
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.with-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* The zone stands beside the date until a very narrow phone leaves it no room. */
+.with-zone .input {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+}
+
+.zone {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.with-suffix {
+  position: relative;
+}
+
