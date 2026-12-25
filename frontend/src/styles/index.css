@@ -1,0 +1,14 @@
+/* The page's styles, by part. Mobile first: one column is the default, and the map stands beside the page
+   from 960 x 560 px (layout.css; SIDE_BY_SIDE in core/useMediaMatch.ts). */
+@import './tokens.css';
+@import './base.css';
+@import './layout.css';
+@import './highway.css';
+@import './form.css';
+@import './results.css';
+@import './forecast.css';
+@import './trip.css';
+@import './map.css';
+@import './footer.css';
+@import './preferences.css';
+@import './print.css';
