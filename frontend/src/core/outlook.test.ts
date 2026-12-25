@@ -61,3 +61,41 @@ describe('later departures', () => {
   })
 })
 
+describe('required stops', () => {
+  const hours = (drive: number) => requiredStops(drive * MS_PER_HOUR).map(stop => [stop.kind, stop.driven / MS_PER_HOUR])
+
+  it('follow the 8, 11 and 10 hour rules', () => {
+    expect(hours(8)).toEqual([])
+    expect(hours(11)).toEqual([['break', 8]])
+    expect(hours(15)).toEqual([['break', 8], ['rest', 11]])
+    expect(hours(24)).toEqual([['break', 8], ['rest', 11], ['break', 19], ['rest', 22]])
+  })
+
+  it('move the weather the truck meets', () => {
+    const trip = twoSquares(h => (h >= 9 ? 3 : 0))
+    const read = squareReader(trip.heatmap)
+    const stops = requiredStops(10 * MS_PER_HOUR)
+    const nonStop = drive(trip, trip.routes[0], LEAVE, [], read)
+    const rested = drive(trip, trip.routes[0], LEAVE, stops, read)
+    expect(nonStop.miles.severe).toBe(100)
+    expect(rested.arrival - nonStop.arrival).toBe(0.5 * MS_PER_HOUR)
+  })
+})
+
+describe('hazards', () => {
+  it('are runs of one level above Low, with the windiest checkpoint of each', () => {
+    const levels: RiskLevel[] = [0, 1, 1, 2, 0, null]
+    const checkpoints = levels.map((level, i) => makeCheckpoint({ level, wind_mph: 20 + i }))
+    expect(hazards(checkpoints)).toEqual([
+      { level: 1, from: 1, to: 2, peak: 2 },
+      { level: 2, from: 3, to: 3, peak: 3 },
+      { level: null, from: 5, to: 5, peak: 5 },
+    ])
+  })
+
+  it('name only what makes the level', () => {
+    expect(causes(makeCheckpoint({ level: 2, wind_level: 2, wind_mph: 37.6, gust_mph: 51.2, snow_level: 1, snow_in_hr: 0.6 }))).toBe('Wind 38 mph, gusts 51')
+    expect(causes(makeCheckpoint({ level: 2, snow_level: 2, snow_in_hr: 1.25 }))).toBe('Snow 1.25 in/hr')
+    expect(causes(makeCheckpoint({ level: null }))).toBe('No forecast')
+  })
+})
