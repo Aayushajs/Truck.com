@@ -541,3 +541,63 @@ main ones.
 
 ### Heatmap
 
+16. **Slider.** This is my reading of the requirement's "0–48 hour forecast slider", which doesn't say
+    where the hours count from or what the squares show. Position 0 is the departure time and each
+    step is one hour later, up to 48 hours. Each position shows the forecast hour nearest departure +
+    h, scored with the same rules and load as the checkpoints, over a band around all routes.
+    Counting from departure keeps the slider on the trip: a plan can leave up to 13 days ahead, and
+    hours counted from now could all fall before it. One hour across the whole corridor shows the
+    weather moving as the slider moves, with each route's truck where it is then (41), while the
+    checkpoint dots already give the weather at each ETA. All 49 hours arrive with the plan, so moving
+    the slider never makes a network request.
+17. **Grid and weather budget.** A default 25-mile plan of up to about 1,800 miles uses at most about
+    300 forecast locations, half of Open-Meteo's per-minute limit, so two plans can run back to back;
+    longer plans need more (see below).
+    - **Cells:** square cells on a fixed latitude/longitude grid. A cell is kept when a route passes
+      through it (routes are checked every 2 miles, including cells a route only clips at a corner)
+      or its centre is within 30 miles of a route.
+    - **Cell size:** the finest of 0.25°, 0.3°, 0.35°, 0.4°, 0.5°, 0.6°, 0.75° and 1.0° that keeps
+      the 25-mile checkpoints plus the cells within 300 locations. If even 1.0° is too many, 1.5°
+      and then 2.0° cells are used, keeping only the cells the routes pass through (at that size a
+      30-mile band adds almost nothing). The heatmap may always use at least 80 cells, and it is
+      the same for every interval.
+    - **Where a cell's forecast is taken:** on the road, at the route point nearest the cell's
+      centre, when a route passes through the cell, so the cell describes the road it holds (a 2°
+      cell's centre can be 80 miles from it). Cells kept only for the band use their centre. A cell
+      still shows one forecast, so a large cell can differ from a checkpoint dot inside it.
+    - **What that gives** for three distinct routes: within about 300 locations up to about 1,800
+      miles. Beyond that the 25-mile checkpoints alone keep growing, so a coast-to-coast plan needs
+      about 350 to 500, depending on how much road the routes share (Miami to Seattle: about
+      475 to 490).
+    - **10-mile interval:** plans need more: about 100 locations for a 100-mile trip, about 350 at
+      400 to 500 miles, about 850 to 900 coast to coast, and about 1,100 on the longest diagonal
+      trips. Open-Meteo takes up to 1,000 locations in one request and refuses a request only once
+      600 have been used that minute, so the smaller part of a split request goes first: up to
+      1,599 locations not yet cached get through in a fresh minute. When the limit is hit anyway,
+      for example by two plans in the same minute, the app says when to try again.
+
+### Weather data
+
+18. **Open-Meteo** free forecast API (non-commercial use, which fits an evaluation demo), default
+    "best match" model: in the US, NOAA's HRRR (3 km) for about the first two days, then GFS.
+    Forecasts reach until 23:00 UTC 15 days after today; from then on, and for any hours missing
+    from Open-Meteo's answer, the map shows "No data" (a slider hour or ETA at 23:00 needs the rain
+    stamped at midnight).
+19. **Rate limits.** The free API allows 600 location-forecasts per minute, 5,000 per hour and 10,000
+    per day per IP address, and each location counts as one. When a limit is hit, the API answers
+    503 with a message saying when to try again instead of waiting on the server.
+    Its `Retry-After` header points 2 seconds past the next minute, hour or midnight UTC, whichever
+    limit was hit. Forecasts fetched before the limit stay cached, so the retry only fetches the
+    rest. A limit that resets within 15 seconds (the per-minute count near the end of a minute, or
+    Open-Meteo's one-request-at-a-time rule) is waited out once on the server instead, so the plan
+    only takes a little longer.
+20. **Cache.** Forecasts are cached in memory for one hour per location and UTC day, per server
+    process. Within a process one plan at a time fetches forecasts, so concurrent plans for the same
+    area share them instead of each using up the rate limit. Plans whose forecasts are all cached
+    never wait. A plan that would wait more than 10 seconds for another plan's fetch gets a 503
+    asking to try again in a few seconds. On Vercel each function instance has its own cache,
+    which starts empty, and outgoing requests leave from shared addresses: other sites' use can
+    count toward Open-Meteo's per-address limits, and the app then answers 503 with a time to retry.
+
+### Inputs and time zones
+
