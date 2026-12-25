@@ -585,3 +585,35 @@ describe('heatmap', () => {
   })
 })
 
+describe('heatmap ids', () => {
+  it('gives a new plan’s cells ids the old ones didn’t use, and leaves the old colours alone', async () => {
+    const withGridCells = (levels: RiskLevel[]) =>
+      makePlan([A], {
+        heatmap: {
+          cell_deg: 0.5,
+          band_miles: 30,
+          cells: levels.map((_, i) => [-97 + i * 0.5, 33, -96.5 + i * 0.5, 33.5] as [number, number, number, number]),
+          hours: ['2026-10-25T14:00:00Z'],
+          levels: [levels],
+        },
+      })
+    const props = {
+      spotlight: null,
+      stacked: false,
+      hour: makeHourSignal(),
+      padding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    }
+    const view = render(<TripMap plan={withGridCells([2, 2])} {...props} />)
+    const maps = ((await import('maplibre-gl')) as unknown as { __maps: MockMap[] }).__maps
+    const map = maps[maps.length - 1]
+    load(map)
+    const gridIds = () => map.states.filter(s => s.source === 'heat').map(s => s.id)
+    const first = gridIds()
+    view.rerender(<TripMap plan={withGridCells([0, 1, null])} {...props} />)
+    const second = gridIds().slice(first.length)
+    expect(second).toHaveLength(3)
+    expect(second.some(id => first.includes(id))).toBe(false)
+    expect(map.cleared).not.toContain('heat')
+  })
+})
+
