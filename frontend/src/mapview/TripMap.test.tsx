@@ -466,3 +466,6 @@ async function hoverOver(map: MockMap, point: { x: number; y: number }, buttons 
   await act(() => new Promise(resolve => requestAnimationFrame(resolve)))
 }
 
+const dotPosition = (map: MockMap, i: number) => map.project([A.checkpoints[i].lon, A.checkpoints[i].lat])
+const tooltipText = () => document.querySelector('.cp-tip .cp-tip-title')?.textContent ?? null
+
