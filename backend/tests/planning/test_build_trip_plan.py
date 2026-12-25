@@ -159,3 +159,51 @@ def test_a_trip_longer_than_48_hours_has_forecasts_up_to_its_last_checkpoint():
     assert result["routes"][0]["summary"]["miles_by_level"]["no_data"] == 0
 
 
+def test_arrival_is_the_departure_plus_the_travel_time():
+    for route, found_by in zip(plan()["routes"], ROUTES, strict=True):
+        expected = utc_timestamp(DEPARTURE + timedelta(seconds=found_by.duration_s))
+        assert route["arrival"] == route["checkpoints"][-1]["eta"] == expected
+
+
+def test_route_lines_are_simplified_to_within_15_m():
+    # A road east from Dallas, a point every 100 m, swaying 25 m to either side every 2 km.
+    straight = road(DALLAS, km_east(DALLAS, 50), step_km=0.1)
+    swaying = [km_north(p, 0.025 * math.sin(i * math.pi / 10)) for i, p in enumerate(straight)]
+    places = {"Dallas, TX": place("Dallas, TX", DALLAS), "Denver, CO": place("East of Dallas", swaying[-1])}
+    geometry = [
+        (lat, lon)
+        for lon, lat in plan(routes=StubRoutes([truck_route(swaying)]), places=places)["routes"][0]["geometry"]
+    ]
+    assert len(geometry) < len(swaying) / 2
+    # 15 m, plus up to about 0.7 m from rounding the coordinates to 5 decimals
+    assert max(distance_to_line_m(p, geometry) for p in swaying) < 16.0
+
+
+def test_a_default_plan_stays_within_300_weather_locations():
+    weather = StubForecasts()
+    plan(weather)
+    assert len(weather.requests[0][0]) <= 300
+
+
+def test_the_10_mile_interval_keeps_the_same_heatmap():
+    default, fine = plan(), plan(checkpoint_spacing_miles=10)
+    assert fine["heatmap"]["cells"] == default["heatmap"]["cells"]
+    assert len(fine["routes"][0]["checkpoints"]) > len(default["routes"][0]["checkpoints"])
+
+
+def test_hours_past_the_forecast_horizon_are_no_data_with_a_warning():
+    current_time = DEPARTURE - timedelta(days=15)  # the forecast ends Oct 25, 23:00 UTC, part way through the trip
+    horizon = StubForecasts().last_forecast_hour(current_time)
+    weather = StubForecasts(lambda point, hour: CALM if hour <= horizon else None)
+    result = plan(weather, current_time=current_time)
+    assert result["warnings"] == ["Forecasts end on Oct 25 at 23:00 UTC; from then on the map shows No data."]
+    assert result["heatmap"]["levels"][-1][0] is None
+    placed_checkpoints = [c for r in result["routes"] for c in r["checkpoints"]]
+    late = [c for c in placed_checkpoints if datetime.fromisoformat(c["totals_time"]) > horizon]
+    assert late and all(c["level"] is None and c["rain_in_hr"] is None for c in late)
+    # Just past the last forecast hour the wind is still forecast, but the rain isn't, so the risk is unknown.
+    assert any(c["wind_mph"] is not None for c in late)
+    assert all(c["wind_mph"] is None for c in late if datetime.fromisoformat(c["forecast_time"]) > horizon)
+    assert all(c["level"] == 0 for c in placed_checkpoints if c not in late)
+
+
