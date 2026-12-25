@@ -820,3 +820,15 @@ function ranksHigher(a: number[], b: number[]): boolean {
   return false
 }
 
+/** The requested padding, shrunk if it would leave less than a quarter of the map to fit into. */
+function clampInsets(map: MapLibreMap, wanted: Insets): Insets {
+  const { clientWidth: width, clientHeight: height } = map.getContainer()
+  const squeezeX = Math.min(1, (width * 0.75) / Math.max(1, wanted.left + wanted.right))
+  const squeezeY = Math.min(1, (height * 0.75) / Math.max(1, wanted.top + wanted.bottom))
+  return {
+    top: wanted.top * squeezeY,
+    bottom: wanted.bottom * squeezeY,
+    left: wanted.left * squeezeX,
+    right: wanted.right * squeezeX,
+  }
+}
