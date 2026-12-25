@@ -242,3 +242,54 @@
   border: 0;
 }
 
+.segments legend {
+  margin-bottom: 6px;
+}
+
+.segment-row {
+  display: flex;
+  height: 48px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--wash-strong);
+}
+
+.segment {
+  position: relative;
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment span {
+  display: grid;
+  place-items: center;
+  min-width: 62px;
+  height: 40px;
+  border-radius: 4px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background-color 120ms;
+}
+
+.segment:hover span {
+  color: var(--ink);
+}
+
+.segment input:checked + span {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(23 33 29 / 0.25);
+}
+
+.segment:has(:focus-visible) span {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+
