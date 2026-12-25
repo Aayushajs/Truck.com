@@ -683,3 +683,63 @@
   background: #fff;
 }
 
+@media (max-width: 479px) {
+  .sign {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .sign-plate {
+    width: 52px;
+    height: 52px;
+    font-size: 38px;
+  }
+
+  .sign-title {
+    font-size: 30px;
+    line-height: 34px;
+  }
+
+  .sign-stop .sign-title,
+  .sign-unknown .sign-title {
+    font-size: 25px;
+    line-height: 29px;
+  }
+
+  .sign-arrival {
+    font-size: 17px;
+    line-height: 22px;
+  }
+
+  .trip-places {
+    font-size: 21px;
+    line-height: 27px;
+  }
+
+  .checkpoints {
+    font-size: 14px;
+  }
+
+  :is(.checkpoints, .limits) :is(thead, tbody) :is(th, td):not(:first-child) {
+    padding-left: 7px;
+  }
+
+  .checkpoints :is(thead, tbody) tr > :last-child:not(:first-child) {
+    padding-left: 14px;
+  }
+}
+
+/* The narrowest phones: the tables give up space before they widen the page. */
+@media (max-width: 359px) {
+  .compare tbody :is(th, td) {
+    padding-left: 6px;
+  }
+
+  .compare tbody td {
+    white-space: normal;
+  }
+
+  :is(.compare, .checkpoints, .limits) {
+    font-size: 13px;
+  }
+}
