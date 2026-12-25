@@ -168,3 +168,60 @@ and the requests sent to TomTom and Open-Meteo are the same. What differs:
   500 instead of Django's HTML page.
 - Django is 5.2.20 instead of 5.2.18, for its security fixes.
 
+There is no database, so there is nothing to migrate. The original backend can be
+put back from the original repository.
+
+## Evidence
+
+Measured on 25 December 2026 on Windows 11 with Python 3.13.4, except where noted.
+
+| Check | Result |
+|---|---|
+| Original suite, before any change | 391 passed |
+| Suite now | 5,422 passed on 3.13; on 3.14, the version production runs, 5,422 passed too |
+| Recorded answers (part of the suite) | 5,000 inputs answered by the original code, each a test of its own, compared exactly |
+| Original against current code on the same random input | 133,848 cases, no differences |
+| Property tests, thorough profile | 85,090 cases, no failures |
+| Golden plans written by the original code | 4 of 4 byte for byte the same |
+| HTTP answers of the original and the current server, with headers | 41 requests, mostly unusual or invalid ones: the same |
+| pyright, `manage.py check --deploy`, pip-audit | no findings |
+| ruff on `weather_routing` and `server`, rules E, F, B, I001, UP, C4, SIM and S, except a few that do not fit | no findings. Its full default rules also report style points, such as `pairwise` instead of `zip` |
+
+The comparison covers every business rule, and 448 of them are whole trips from faked
+provider responses to the final JSON or error, including the requests sent. Four bugs were
+planted to check the tests: all four are found by the suite.
+
+Server time per plan, with the providers faked (median of 5):
+
+| Trip | Forecasts | Original | Now | |
+|---|---|---|---|---|
+| Dallas to Denver | fetched | 517 ms | 324 ms | -37 % |
+| Dallas to Denver | cached | 459 ms | 274 ms | -40 % |
+| Miami to Seattle | fetched | 1,574 ms | 962 ms | -39 % |
+| Miami to Seattle | cached | 1,445 ms | 924 ms | -36 % |
+
+This is the server's own work. In a real request, waiting for TomTom (seconds) comes on top and has
+not changed. The gain comes from measuring each route once, a tighter simplification loop, stopping
+overlap checks early, and looking up forecast hours once per slider position.
+
+To repeat them, from `backend/` with the development requirements installed:
+
+```bash
+.venv/bin/python -m pytest
+HYPOTHESIS_PROFILE=thorough .venv/bin/python -m pytest tests/test_properties.py
+.venv/bin/python -m verification.compare_with_original    # about a minute
+.venv/bin/python -m verification.benchmark
+```
+
+The verification commands download the original from its public repository; `--original DIR` uses a
+local copy of its `backend` folder instead. When a rule changes on purpose, its recorded answers in
+`tests/recorded/answers` change with it.
+
+## Known limits
+
+- The new code has not been run against the live TomTom API: no key was available. Its requests were
+  compared with the original's, character for character. Live Open-Meteo forecasts were compared and
+  were the same.
+- The forecast cache and the one-fetch-at-a-time lock are per process, so on Vercel each instance has
+  its own. A shared cache would fix that, at the cost of another service.
+- Simplifying the route lines is still the largest single cost on coast-to-coast trips.
