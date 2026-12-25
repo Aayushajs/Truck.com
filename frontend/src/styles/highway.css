@@ -385,3 +385,49 @@
   animation-delay: 0s, calc(2 * var(--scene) - var(--day));
 }
 
+.highway:not(.is-working) .highway-snow {
+  animation:
+    snow-shift 1.5s linear infinite,
+    scene var(--day) linear infinite;
+  animation-delay: 0s, calc(3 * var(--scene) - var(--day));
+}
+
+.is-working .highway-rain {
+  animation:
+    rain-shift 0.34s linear infinite,
+    rain-turn 12s linear infinite;
+}
+
+.is-working .highway-snow {
+  animation:
+    snow-shift 1.5s linear infinite,
+    snow-turn 12s linear infinite;
+}
+
+@keyframes rain-shift {
+  to {
+    transform: translate(-7px, 40px);
+  }
+}
+
+@keyframes snow-shift {
+  to {
+    transform: translate(-60px, 120px);
+  }
+}
+
+@keyframes rain-turn {
+  0%,
+  8% {
+    opacity: 0;
+  }
+  16%,
+  46% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}
+
