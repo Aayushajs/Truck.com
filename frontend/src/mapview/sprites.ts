@@ -114,3 +114,65 @@ export function addTruckSprites(map: MapLibreMap): void {
   }
 }
 
+/** The top-down truck (core/truckModel.ts) with a white halo, mirrored when it heads west, and the route's
+ * letter in white on the trailer's roof, never mirrored. */
+function paintTruck(colour: string, west: boolean, letter: string): ImageData | null {
+  const { width: gridWidth, height: gridHeight, parts, trailer } = TRUCK_FROM_ABOVE
+  const width = Math.ceil((gridWidth * TRUCK_PX_PER_UNIT + 2 * TRUCK_OUTLINE_PX) * SPRITE_SCALE)
+  const height = Math.ceil((gridHeight * TRUCK_PX_PER_UNIT + 2 * TRUCK_OUTLINE_PX) * SPRITE_SCALE)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  context.scale(SPRITE_SCALE, SPRITE_SCALE)
+  context.translate(TRUCK_OUTLINE_PX, TRUCK_OUTLINE_PX)
+  context.scale(TRUCK_PX_PER_UNIT, TRUCK_PX_PER_UNIT) // grid units from here on
+
+  context.save()
+  if (west) {
+    context.translate(gridWidth, 0)
+    context.scale(-1, 1)
+  }
+  const paths = parts.map(part => ({ ...part, path: new Path2D(part.d) }))
+  context.lineJoin = 'round'
+  context.lineWidth = (2 * TRUCK_OUTLINE_PX) / TRUCK_PX_PER_UNIT // half of it shows outside the shape
+  context.strokeStyle = TONE.white
+  for (const part of paths) if (part.paint === 'body') context.stroke(part.path)
+  for (const part of paths) {
+    context.globalAlpha = part.opacity ?? 1
+    context.fillStyle = part.paint === 'body' ? colour : TONE.white
+    context.fill(part.path)
+  }
+  context.restore() // also back to full opacity
+
+  context.fillStyle = TONE.white
+  context.font = `700 ${LETTER_UNITS}px ${LETTER_FAMILY}`
+  context.textAlign = 'center'
+  context.textBaseline = 'alphabetic'
+  const capUnits = 0.7 * LETTER_UNITS
+  context.fillText(letter, west ? gridWidth - trailer.x : trailer.x, trailer.y + capUnits / 2)
+  return context.getImageData(0, 0, width, height)
+}
+
+export const STRIPES = 'hatch-nodata'
+const STRIPE_TILE_PX = 10 // CSS px
+
+/** No data heat cells: one 45° line per 10 px tile, plus its two corner pieces so the tiles join. */
+export function addStripeSprite(map: MapLibreMap): void {
+  const size = STRIPE_TILE_PX * SPRITE_SCALE
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const context = canvas.getContext('2d')
+  if (!context) return
+  context.strokeStyle = 'rgba(214, 228, 236, 0.6)'
+  context.lineWidth = 2 // device px
+  for (const shift of [-size, 0, size]) {
+    context.beginPath()
+    context.moveTo(shift, size)
+    context.lineTo(shift + size, 0)
+    context.stroke()
+  }
+  map.addImage(STRIPES, context.getImageData(0, 0, size, size), { pixelRatio: SPRITE_SCALE })
+}
