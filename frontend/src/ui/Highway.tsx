@@ -79,3 +79,57 @@ export const Highway = memo(function Highway({ weather = false }: { weather?: bo
   )
 })
 
+/** A sleeper tractor and its trailer, seen from the side. */
+export function BigRig() {
+  return (
+    <svg className="rig" viewBox="0 0 250 78" overflow="visible">
+      <defs>
+        <linearGradient id="rig-beam">
+          <stop stopColor="#fff1b8" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#fff1b8" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M212 45 L292 38 V76 H262 L212 51Z" fill="url(#rig-beam)" />
+      <ellipse cx="108" cy="74" rx="106" ry="3.5" fill="#000" opacity="0.4" />
+      <g className="rig-body">
+        <rect x="4" y="52" width="196" height="6" fill="#20282b" />
+        {/* trailer */}
+        <rect x="2" y="4" width="132" height="48" rx="2" fill="#f5f7f5" />
+        <rect x="2" y="40" width="132" height="12" fill="#cfd8d6" />
+        <rect x="2" y="30" width="132" height="6" fill="#007a55" />
+        {Array.from({ length: 10 }, (_, i) => (
+          <rect key={i} x={14 + i * 12} y="5" width="1" height="46" fill="#aebab7" />
+        ))}
+        <rect x="13" y="9" width="110" height="18" rx="1" fill="#f5f7f5" />
+        <text x="68" y="22.6" className="rig-name" textAnchor="middle">
+          velcart.com
+        </text>
+        <rect x="2" y="46" width="3" height="5" fill="#e5352f" />
+        <rect x="58" y="52" width="48" height="11" fill="#b9c4c2" />
+        {/* tractor */}
+        <rect x="139" y="8" width="3" height="44" fill="#c9d3d3" />
+        <path d="M144 14 Q146 5 158 4 L172 4 Q178 5 181 12 L187 29 L208 33 Q213 34 213 40 V56 H144Z" fill="#00805a" />
+        <path d="M144 42 H213 V56 H144Z" fill="#005e43" />
+        <path d="M169 11 H174 Q177 11 178.5 15 L183 28 H169Z" fill="#bfe3ee" />
+        <path d="M169 28 L176 11 H178 L172 28Z" fill="#fff" opacity="0.5" />
+        <path d="M166 9 V52 M185 31 V52" stroke="#004331" strokeWidth="1" fill="none" />
+        <rect x="170" y="33" width="6" height="1.8" rx="0.9" fill="#dfe8e6" />
+        <rect x="149" y="13" width="11" height="9" rx="1.5" fill="#bfe3ee" />
+        <rect x="150" y="50" width="26" height="10" rx="4" fill="#d6dedd" />
+        <rect x="208" y="43" width="5" height="6" rx="1.5" fill="#fff1b8" />
+        <rect x="205" y="53" width="10" height="6" rx="2" fill="#d6dedd" />
+        <path d="M181 57 Q183 46 194 46 T207 57Z" fill="#004331" />
+      </g>
+      {WHEELS.map(x => (
+        <g key={x} className="rig-wheel" style={{ transformOrigin: `${x}px 64px` }}>
+          <circle cx={x} cy="64" r="10" fill="#0c0f11" />
+          <circle cx={x} cy="64" r="5.5" fill="#d6dedd" />
+          {[0, 72, 144, 216, 288].map(turn => (
+            <circle key={turn} cx={x} cy="60.5" r="1.1" fill="#3c474b" transform={`rotate(${turn} ${x} 64)`} />
+          ))}
+          <circle cx={x} cy="64" r="1.5" fill="#3c474b" />
+        </g>
+      ))}
+    </svg>
+  )
+}
