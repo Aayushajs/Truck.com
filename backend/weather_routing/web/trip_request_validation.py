@@ -47,3 +47,56 @@ class LoadWeightField(serializers.FloatField):
         return super().to_internal_value(data)
 
 
+LOAD_MESSAGES = {
+    **dict.fromkeys(("required", "invalid"), "Enter the load weight in pounds."),
+    "min_value": "The load weight can't be negative.",
+    "max_value": f"The load weight must be at most {HEAVIEST_LOAD_LB:,} lb.",
+}
+
+
+class TripRequestSerializer(serializers.Serializer):
+    origin = _typed_place_field("Enter where the trip starts.")
+    destination = _typed_place_field("Enter where the trip ends.")
+    departure = serializers.CharField(error_messages=_all_missing("Enter the departure date and time."))
+    load_lb = LoadWeightField(min_value=0, max_value=HEAVIEST_LOAD_LB, error_messages=LOAD_MESSAGES)
+    interval_miles = serializers.ChoiceField(
+        ALLOWED_SPACINGS_MILES, default=25, error_messages=dict(invalid_choice=UNKNOWN_SPACING)
+    )
+
+    def validate_departure(self, raw_value: str) -> datetime:
+        departs_at = _moment_with_offset(raw_value)
+        current_time = timezone.now()
+        if departs_at < current_time - LATE_PLANNING_GRACE:
+            raise serializers.ValidationError(ALREADY_DEPARTED)
+        if departs_at > current_time + timedelta(days=LATEST_DEPARTURE_DAYS):
+            raise serializers.ValidationError(BEYOND_THE_FORECAST)
+        return departs_at
+
+
+def _moment_with_offset(raw_value: str) -> datetime:
+    """An ISO 8601 date and time with its offset, in UTC."""
+    try:
+        moment = parse_datetime(raw_value)
+    except ValueError:
+        moment = None  # looks like a date but isn't one, such as month 13
+    if moment is None or moment.tzinfo is None:
+        raise serializers.ValidationError(NOT_A_MOMENT if moment is None else NO_OFFSET)
+    try:
+        moment_utc = moment.astimezone(UTC)
+    except OverflowError:  # Python's calendar has no year 0 or 10000, which the offset can lead to
+        raise serializers.ValidationError(BEYOND_THE_FORECAST if moment.year > 1 else ALREADY_DEPARTED) from None
+    return moment_utc
+
+
+def read_trip_request(payload: Any) -> TripRequest:
+    """The trip a request body describes; raises DRF's ValidationError when it doesn't describe one."""
+    submitted = TripRequestSerializer(data=payload)
+    submitted.is_valid(raise_exception=True)
+    fields = cast(dict[str, Any], submitted.validated_data)
+    return TripRequest(
+        trip_origin=fields["origin"],
+        trip_destination=fields["destination"],
+        departs_at=fields["departure"],
+        load_weight_lb=fields["load_lb"],
+        checkpoint_spacing_miles=fields["interval_miles"],
+    )
