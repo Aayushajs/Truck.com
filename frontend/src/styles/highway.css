@@ -338,3 +338,50 @@
   margin-left: calc(-112 * var(--u));
 }
 
+.rig-body {
+  animation: rig-bob 0.42s ease-in-out infinite alternate;
+}
+
+@keyframes rig-bob {
+  to {
+    transform: translateY(-0.9px);
+  }
+}
+
+.rig-name {
+  font: 700 12.5px var(--font);
+  letter-spacing: 0.04em;
+  fill: #0b4f3a;
+}
+
+.rig-wheel {
+  animation: spin calc(0.7s * var(--pace)) linear infinite;
+}
+
+/* Rain, then snow, over the truck while it works through the forecast. */
+.highway-rain,
+.highway-snow {
+  position: absolute;
+  inset: -120px -60px 0 0;
+  opacity: 0;
+}
+
+.highway-rain {
+  background: repeating-linear-gradient(100deg, transparent 0 13px, rgb(214 232 240 / 0.5) 13px 14px, transparent 14px 23px);
+  mask: repeating-linear-gradient(transparent 0 14px, #000 14px 34px, transparent 34px 40px);
+}
+
+.highway-snow {
+  background:
+    radial-gradient(circle, #fff 1.6px, transparent 2.2px) 0 0 / 40px 40px,
+    radial-gradient(circle, #fff 1.2px, transparent 1.8px) 17px 23px / 60px 60px;
+}
+
+/* On the start page: rain in the third scene, snow in the fourth. */
+.highway:not(.is-working) .highway-rain {
+  animation:
+    rain-shift 0.34s linear infinite,
+    scene var(--day) linear infinite;
+  animation-delay: 0s, calc(2 * var(--scene) - var(--day));
+}
+
