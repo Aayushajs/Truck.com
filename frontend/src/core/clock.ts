@@ -49,3 +49,67 @@ export function departureIssue(value: string, now: Date): string | null {
   return null
 }
 
+const fullStamp = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+const dayStamp = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+const spokenStamp = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+const clockStamp = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+/** "Sun, Oct 25, 2:30 PM CDT" in the browser's time zone. */
+export function showDateTime(iso: string): string {
+  return fullStamp.format(new Date(iso))
+}
+
+/** "Sun, 2:30 PM CDT" in the browser's time zone. */
+export function showDayTime(iso: string): string {
+  return dayStamp.format(new Date(iso))
+}
+
+/** "Sunday, 2:30 PM CDT" in the browser's time zone: the weekday in full, for screen readers. */
+export function speakDayTime(iso: string): string {
+  return spokenStamp.format(new Date(iso))
+}
+
+const clockFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
+
+/** A time on the strips' scale: "9 AM", "1:30 PM", with the weekday when `withDay`. */
+export function formatClock(ms: number, withDay: boolean): string {
+  const clock = clockFormat.format(ms).replace(':00', '')
+  return withDay ? `${weekdayFormat.format(ms)} ${clock}` : clock
+}
+
+const dateOnly = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })
+
+/** The hour that ends at `iso`, in the browser's time zone: "Sun, 1:00 – 2:00 PM CDT". Both ends are
+ * written in full when the hour crosses midnight ("Sun, 11:00 PM CDT – Mon, 12:00 AM CDT") or a clock
+ * change, where formatRange would show the repeated 1 AM hour as a single time. */
+export function showHourEnd(iso: string): string {
+  const end = new Date(iso)
+  const start = new Date(end.getTime() - MS_PER_HOUR)
+  const oneDay = dateOnly.format(start) === dateOnly.format(end)
+  return oneDay && start.getTimezoneOffset() === end.getTimezoneOffset()
+    ? dayStamp.formatRange(start, end)
+    : `${dayStamp.format(start)}\u2009–\u2009${dayStamp.format(end)}`
+}
+
+/** The browser's time-zone abbreviation at that moment, e.g. "CDT". */
+export function timeZoneLabel(date: Date): string {
+  return clockStamp.formatToParts(date).find(part => part.type === 'timeZoneName')?.value ?? ''
+}
