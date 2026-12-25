@@ -26,3 +26,6 @@ export interface PlanFailure {
   retryAt: number | null
 }
 
+/** Where focus belongs after an answer, or after the form is opened. */
+export type FocusTarget = 'errors' | 'answer' | 'origin'
+
