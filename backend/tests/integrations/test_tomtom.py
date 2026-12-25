@@ -99,3 +99,44 @@ def test_an_unknown_place_is_not_found():
     assert places().find_place("qwxzzy plorb") is None
 
 
+@responses.activate
+def test_route_request_asks_for_a_commercial_truck_route_with_timing_data():
+    responses.get(ROUTE_URL, json={"routes": [route_json(road(DALLAS, DENVER))]})
+    departs_at = future()
+    request_routes(departs_at=departs_at, through=DetourArea((36.0, -100.0), 30000), avoid_border_crossings=True)
+    url = urlsplit(str(responses.calls[0].request.url))
+    assert url.path == (
+        "/routing/1/calculateRoute/32.778000,-96.796200:circle(36.000000,-100.000000,30000):39.738500,-104.984900/json"
+    )
+    query = parse_qs(url.query)
+    assert query["travelMode"] == ["truck"]
+    assert query["vehicleCommercial"] == ["true"]
+    assert query["vehicleMaxSpeed"] == ["109"]  # km/h: a truck speed-limited at 68 mph
+    assert query["departAt"] == [departs_at.strftime("%Y-%m-%dT%H:%M:%SZ")]
+    assert query["maxAlternatives"] == ["0"]
+    assert query["extendedRouteRepresentation"] == ["distance", "travelTime"]
+    assert query["avoid"] == ["alreadyUsedRoads", "borderCrossings"]
+
+
+@responses.activate
+def test_a_departure_now_or_in_the_past_is_sent_as_now():
+    responses.get(ROUTE_URL, json={"routes": [route_json(road(DALLAS, DENVER))]})
+    request_routes(departs_at=datetime.now(UTC) - timedelta(minutes=30))
+    assert parse_qs(urlsplit(str(responses.calls[0].request.url)).query)["departAt"] == ["now"]
+
+
+@responses.activate
+def test_routes_are_parsed_with_their_legs_joined_and_their_progress():
+    points = road(DALLAS, DENVER, step_km=20)
+    body = {"routes": [route_json(points), route_json(points[::-1])]}
+    responses.get(ROUTE_URL, json=body)
+    routes = request_routes(alternatives_wanted=2)
+    assert len(routes) == 2
+    first = routes[0]
+    assert len(first.line.points) == len(points) + 1  # the junction point appears in both legs
+    assert first.path.marks[0].point_index == 0
+    assert first.path.marks[-1].point_index == len(first.line.points) - 1
+    assert first.road_length_m == body["routes"][0]["summary"]["lengthInMeters"]
+    assert first.duration_s == body["routes"][0]["summary"]["travelTimeInSeconds"]
+
+
