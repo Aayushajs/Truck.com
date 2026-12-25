@@ -256,3 +256,118 @@ def heatmaps(rng: random.Random) -> None:
     same(levels, [[None if level is None else int(level) for level in row] for row in current])
 
 
+def whole_plans(rng: random.Random) -> None:
+    """Whole trips, from the providers' raw HTTP answers to the rendered JSON or the error."""
+    import responses
+    from django.core.cache import cache
+    from rest_framework.renderers import JSONRenderer
+
+    from planner.clients.openmeteo import OpenMeteoClient
+    from planner.clients.tomtom import TomTomClient
+    from planner.errors import InvalidInput, PlanError
+    from planner.logic.geo import cumulative_distances_m
+    from planner.services.plan import PlanRequest
+    from planner.services.plan import plan_trip as old_plan_trip
+    from tests import fakes
+    from weather_routing.failures import TripPlanningError
+    from weather_routing.integrations.open_meteo.forecast_api import OpenMeteoForecastApi
+    from weather_routing.integrations.open_meteo.forecast_provider import OpenMeteoForecastProvider
+    from weather_routing.integrations.tomtom.gateway import TomTomGateway
+    from weather_routing.integrations.tomtom.place_directory import TomTomPlaceDirectory
+    from weather_routing.integrations.tomtom.truck_routes import TomTomTruckRoutes
+    from weather_routing.planning.build_trip_plan import build_trip_plan
+    from weather_routing.planning.trip_plan import TripRequest, TripServices
+    from weather_routing.web.error_responses import error_response
+    from weather_routing.web.trip_plan_json import trip_plan_json
+
+    main = road(rng, max_km=rng.choice([1, 100, 700]), max_points=120)
+    main_routes = [main, *(variant(rng, main) for _ in range(rng.randint(0, 2)))]
+    detours = [variant(rng, main) for _ in range(2)]
+    speeds = {id(r): rng.uniform(12, 28) for r in (*main_routes, *detours)}
+    trouble = rng.choice([None] * 8 + ["no_place", "bad_place", "no_route", "origin", "destination", "busy", "broken_route", "weather_down", "weather_busy"])
+    weather_seed = rng.randrange(10**6)
+    now = START + timedelta(hours=rng.randrange(48))
+    departure = now + timedelta(minutes=rng.choice([-50, 20, 60 * 24 * 2, 60 * 24 * 12 + 1400]))
+    request = ("Start, TX", "End, TX", departure, load_lb(rng), rng.choice([10, 25, 50]))
+    countries = rng.choice([("US", "US"), ("US", "CA"), (None, None)])
+
+    def route_json(points):
+        return fakes.route_json(points, speed_mps=speeds[id(points)], progress_every=rng_every)
+
+    rng_every = rng.choice([5, 30])
+
+    def geocode(http_request):
+        is_origin = "Start" in http_request.url
+        if trouble == "no_place" and is_origin:
+            return 200, {}, '{"results": []}'
+        if trouble == "bad_place":
+            return 200, {}, '{"results": [{"address": null}]}'
+        import json
+
+        end, country = (main[0], countries[0]) if is_origin else (main[-1], countries[1])
+        return 200, {}, json.dumps(fakes.geocode_json("Toronto ON", end, country=country, country_name="Canada"))
+
+    def calculate_route(http_request):
+        import json
+
+        known = {"no_route": "NO_ROUTE_FOUND", "origin": "MAP_MATCHING_FAILURE: Origin", "destination": "MAP_MATCHING_FAILURE: Destination"}
+        if trouble in known:
+            return 400, {}, json.dumps({"detailedError": {"code": "BAD_INPUT", "message": known[trouble]}})
+        if trouble == "busy":
+            return 429, {}, "{}"
+        if trouble == "broken_route":
+            return 200, {}, '{"routes": [{"legs": []}]}'
+        if "circle" in http_request.url:  # which detour depends on the area only, not on the order of the requests
+            chosen = detours[sum(map(ord, http_request.url.split("circle")[1].split("/json")[0])) % 2]
+            return 200, {}, json.dumps({"routes": [route_json(chosen)]})
+        return 200, {}, json.dumps({"routes": [route_json(points) for points in main_routes]})
+
+    def weather(unix_time):
+        return conditions_at[unix_time // 3600 % len(conditions_at)]
+
+    weather_rng = random.Random(weather_seed)
+    conditions_at = [
+        tuple(weather_rng.choice(values) for values in ([8.0, 26.0, 36.5, 47.0, 58.0, None], [20.0, None], [0.0, 0.0, 0.11, 0.6], [0.0, 0.3, None], [0.0, 0.0, 0.7, 3.2]))
+        for _ in range(17)
+    ]
+
+    def outcome(plan: Callable[[], dict]) -> tuple:
+        import re
+
+        cache.clear()
+        with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+            mock.add_callback("GET", re.compile(r"https://api\.tomtom\.com/search/.*"), geocode)
+            mock.add_callback("GET", re.compile(r"https://api\.tomtom\.com/routing/.*"), calculate_route)
+            if trouble in ("weather_down", "weather_busy"):
+                mock.post(fakes.FORECAST_ENDPOINT, status=500 if trouble == "weather_down" else 429, json={"reason": "Hourly limit"})
+            else:
+                fakes.answer_open_meteo(weather, add_callback=mock.add_callback)
+            try:
+                result: object = JSONRenderer().render(plan())
+            except PlanError as error:
+                fields = {k: [v] for k, v in error.fields.items()} if isinstance(error, InvalidInput) else {}
+                result = (error.status, error.message, fields, getattr(error, "retry_after_s", None))
+            except TripPlanningError as error:
+                answer = error_response(error, {})
+                body = dict(answer.data or {}) if answer else {}
+                result = (answer and answer.status_code, body["error"], body.get("fields", {}), body.get("retry_after_seconds"))
+            requests_made = sorted(f"{call.request.method} {call.request.url} {call.request.body}" for call in mock.calls)
+        return result, requests_made
+
+    def original():
+        clients = TomTomClient("k", pause_s=0), OpenMeteoClient(now=lambda: now, sleep=lambda _: None)
+        return old_plan_trip(PlanRequest(*request), *clients, now=now)
+
+    def current():
+        gateway = TomTomGateway("k", throttle_pause_s=0)
+        api = OpenMeteoForecastApi(current_time=lambda: now)
+        forecasts = OpenMeteoForecastProvider(api, current_time=lambda: now, pause=lambda _: None)
+        services = TripServices(TomTomPlaceDirectory(gateway), TomTomTruckRoutes(gateway), forecasts)
+        return trip_plan_json(build_trip_plan(TripRequest(*request), services, current_time=now))
+
+    (old_result, old_requests), (new_result, new_requests) = outcome(original), outcome(current)
+    same(old_result, new_result, f"trouble={trouble}")
+    same(old_requests, new_requests, "requests to TomTom and Open-Meteo")
+    assert cumulative_distances_m(main)
+
+
