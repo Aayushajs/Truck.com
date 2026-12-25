@@ -547,3 +547,41 @@ describe('hover label', () => {
   })
 })
 
+describe('heatmap', () => {
+  it('colours the cells for the slider hour, then only the cells that change, once a frame', async () => {
+    const hour = makeHourSignal()
+    const withRiskGrid = makePlan([A, makeRoute('B', { rank: 2, average: 0.1 })], {
+      heatmap: {
+        cell_deg: 0.5,
+        band_miles: 30,
+        cells: [
+          [-97.5, 33, -97, 33.5],
+          [-97, 33, -96.5, 33.5],
+        ],
+        hours: ['2026-10-25T14:00:00Z', '2026-10-25T15:00:00Z', '2026-10-25T16:00:00Z'],
+        levels: [
+          [0, null],
+          [0, 2],
+          [3, 2],
+        ],
+      },
+    })
+    const map = await mountMap({ plan: withRiskGrid, hour })
+    load(map)
+    const heat = () => map.states.filter(s => s.source === 'heat').map(s => [s.id % GRID_ID_SPAN, s.state.lvl])
+    expect(heat()).toEqual([
+      [0, 0],
+      [1, -1], // No data
+    ])
+    act(() => {
+      hour.set(1)
+      hour.set(2) // two moves in one frame: only the last is drawn
+    })
+    await act(() => new Promise(resolve => requestAnimationFrame(resolve)))
+    expect(heat().slice(2)).toEqual([
+      [0, 3],
+      [1, 2],
+    ])
+  })
+})
+
