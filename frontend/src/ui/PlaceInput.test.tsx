@@ -30,3 +30,9 @@ function press(key: string): boolean {
   return !event.defaultPrevented
 }
 
+beforeEach(() => {
+  vi.useFakeTimers()
+  lookup.mockReset()
+})
+afterEach(() => vi.useRealTimers())
+
