@@ -296,3 +296,150 @@ describe('checkpoint popup', () => {
   })
 })
 
+describe('overlapping checkpoints', () => {
+  /** Three routes from one start to one destination, ranked A, C, B. B's and C's mile 25 are 4 px apart. */
+  function sharing(): TripPlan {
+    const a = makeRoute('A', { rank: 1 })
+    a.checkpoints = [
+      makeCheckpoint({ mile: 0, lat: 33, lon: -97 }),
+      makeCheckpoint({ mile: 25, lat: 35, lon: -98 }),
+      makeCheckpoint({ mile: 50, lat: 37, lon: -103, level: 1 }),
+    ]
+    const b = makeRoute('B', { rank: 3, average: 0.5 })
+    b.checkpoints = [
+      makeCheckpoint({ mile: 0, lat: 33, lon: -97 }),
+      makeCheckpoint({ mile: 25, lat: 34, lon: -101 }),
+      makeCheckpoint({ mile: 60, lat: 37, lon: -103, level: 3 }),
+    ]
+    const c = makeRoute('C', { rank: 2, average: 0.2 })
+    c.checkpoints = [
+      makeCheckpoint({ mile: 0, lat: 33, lon: -97 }),
+      makeCheckpoint({ mile: 25, lat: 34.1, lon: -101 }),
+      makeCheckpoint({ mile: 70, lat: 37, lon: -103, level: 2 }),
+    ]
+    return makePlan([a, b, c])
+  }
+  const titles = () => [...document.querySelectorAll('.cp-popup:not(.is-closing) .cp-title')].map(title => title.textContent)
+  const destination = (map: MockMap) => map.project([-103, 37])
+
+  it('lists every route’s checkpoint under the pointer, the recommended route first, then by rank', async () => {
+    const map = await mountMap({ plan: sharing() })
+    load(map)
+    tapAt(map, destination(map))
+    expect(titles()).toEqual(['Route A, destination (mile 50.0)', 'Route C, destination (mile 70.0)', 'Route B, destination (mile 60.0)'])
+  })
+
+  it('puts the route pointed at or pinned on the board first', async () => {
+    const map = await mountMap({ plan: sharing(), spotlight: 'B' })
+    load(map)
+    tapAt(map, destination(map))
+    expect(titles()).toEqual(['Route B, destination (mile 60.0)', 'Route A, destination (mile 50.0)', 'Route C, destination (mile 70.0)'])
+  })
+
+  it('gives each checkpoint its full details, under one close button', async () => {
+    const map = await mountMap({ plan: sharing() })
+    load(map)
+    tapAt(map, destination(map))
+    const card = document.querySelector('.cp-popup')!
+    const sections = [...card.querySelectorAll('.cp')]
+    expect(sections.map(section => section.className)).toEqual(['cp cp-level-1', 'cp cp-level-2', 'cp cp-level-3'])
+    expect(sections.map(section => section.querySelector('.pill-level')?.textContent)).toEqual(['Moderate', 'High', 'Severe'])
+    expect(sections.map(section => section.querySelectorAll('.cp-times dt, .cp-factors th').length)).toEqual([7, 7, 7])
+    expect(card.querySelectorAll('.cp-close')).toHaveLength(1)
+    expect(document.activeElement).toBe(sections[0].querySelector('.cp-close'))
+    expect(card.classList.contains('cp-level-1')).toBe(true) // the tip takes the first section's colour
+  })
+
+  it('rings every listed dot, and lets them all go when the card closes', async () => {
+    const map = await mountMap({ plan: sharing() })
+    load(map)
+    tapAt(map, destination(map))
+    expect(selected(map)).toEqual([
+      [2, true], // A's destination (route 0, checkpoint 2)
+      [20_002, true], // C's
+      [10_002, true], // B's
+    ])
+    fireEvent.click(document.querySelector('.cp-popup:not(.is-closing) .cp-close')!)
+    expect(selected(map).slice(3)).toEqual([
+      [2, false],
+      [20_002, false],
+      [10_002, false],
+    ])
+  })
+
+  it('lists each other route once, at its checkpoint nearest the dot clicked', async () => {
+    const a = makeRoute('A', { rank: 1 })
+    a.checkpoints = [makeCheckpoint({ mile: 0, lat: 35, lon: -98 }), makeCheckpoint({ mile: 25, lat: 37, lon: -100 })]
+    const b = makeRoute('B', { rank: 2 })
+    b.checkpoints = [
+      makeCheckpoint({ mile: 0, lat: 34.875, lon: -98 }), // 5 px from A's start
+      makeCheckpoint({ mile: 10, lat: 35.1, lon: -98 }), // 4 px
+      makeCheckpoint({ mile: 20, lat: 36, lon: -99 }),
+    ]
+    const map = await mountMap({ plan: makePlan([a, b]) })
+    load(map)
+    tapAt(map, map.project([-98, 35]))
+    expect(titles()).toEqual(['Route A, start (mile 0.0)', 'Route B, mile 10.0'])
+  })
+
+  it('leaves out another route’s dot beside the one clicked, which can be clicked on its own', async () => {
+    const a = makeRoute('A', { rank: 1 })
+    a.checkpoints = [makeCheckpoint({ mile: 0, lat: 33, lon: -97 }), makeCheckpoint({ mile: 50, lat: 37, lon: -103 })]
+    const b = makeRoute('B', { rank: 2 })
+    b.checkpoints = [makeCheckpoint({ mile: 0, lat: 33, lon: -97 }), makeCheckpoint({ mile: 52, lat: 37, lon: -102.75 })] // 10 px
+    const map = await mountMap({ plan: makePlan([a, b]) })
+    load(map)
+    tapAt(map, map.project([-103, 37]))
+    expect(titles()).toEqual(['Route A, destination (mile 50.0)'])
+    tapAt(map, map.project([-102.75, 37]))
+    expect(titles()).toEqual(['Route B, destination (mile 52.0)'])
+  })
+
+  it('keeps its order while the spotlight moves', async () => {
+    const props = {
+      stacked: false,
+      hour: makeHourSignal(),
+      padding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    }
+    const plan = sharing()
+    const view = render(<TripMap plan={plan} spotlight={null} {...props} />)
+    const maps = ((await import('maplibre-gl')) as unknown as { __maps: MockMap[] }).__maps
+    const map = maps[maps.length - 1]
+    load(map)
+    tapAt(map, destination(map))
+    view.rerender(<TripMap plan={plan} spotlight="B" {...props} />) // the route list pointed at
+    expect(titles()).toEqual(['Route A, destination (mile 50.0)', 'Route C, destination (mile 70.0)', 'Route B, destination (mile 60.0)'])
+  })
+
+  it('leaves the card alone when the same dots are clicked again, and replaces it for others', async () => {
+    const map = await mountMap({ plan: sharing() })
+    load(map)
+    tapAt(map, destination(map))
+    const card = document.querySelector('.cp-popup')
+    tapAt(map, { x: destination(map).x + 2, y: destination(map).y }) // the same three dots
+    expect(document.querySelector('.cp-popup:not(.is-closing)')).toBe(card)
+    tapAt(map, map.project([-98, 35])) // A's mile 25, alone
+    expect(titles()).toEqual(['Route A, mile 25.0'])
+  })
+
+  it('shows no hover label for a dot the card lists', async () => {
+    withViewport({ hover: true })
+    const map = await mountMap({ plan: sharing() })
+    load(map)
+    tapAt(map, destination(map))
+    await hoverOver(map, destination(map)) // B's Severe dot is on top here, and the card lists it
+    expect(tooltipText()).toBeNull()
+    await hoverOver(map, map.project([-98, 35]))
+    expect(tooltipText()).toBe('Route A, mile 25.0')
+  })
+
+  it('scrolls a list taller than the map inside the card', async () => {
+    const map = await mountMap({ plan: sharing() })
+    load(map)
+    vi.spyOn(map.getContainer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600))
+    tapAt(map, destination(map))
+    // 600 px, less 12 px at the top and bottom, and 40 px for the tip and the dot (listMaxHeight)
+    expect(document.querySelector<HTMLElement>('.cp-popup .cp-stack')?.style.maxHeight).toBe('536px')
+  })
+})
+
