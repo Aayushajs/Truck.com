@@ -59,3 +59,65 @@
   text-wrap: pretty;
 }
 
+.has-plan .masthead h1 {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+
+/* Side by side: the page scrolls on the left while the map stays in view on the right. */
+@media (min-width: 960px) and (min-height: 560px) {
+  .has-plan {
+    grid-template-columns: minmax(432px, 35%) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    max-width: none;
+  }
+
+  .has-plan .brief,
+  .has-plan .details {
+    grid-column: 1;
+    max-width: 640px;
+    margin: 0;
+  }
+
+  .has-plan .brief {
+    padding-top: 24px;
+    padding-bottom: 0;
+  }
+
+  .has-plan .atlas {
+    position: sticky;
+    top: 0;
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    border: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .has-plan .map-frame {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 560px) {
+  .has-plan {
+    grid-template-columns: 560px minmax(0, 1fr);
+  }
+}
+
+/* The start page: the form over the highway, and the rating limits below it. */
+
+.is-start .atlas {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  visibility: hidden; /* it loads meanwhile */
+}
+
