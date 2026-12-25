@@ -140,3 +140,58 @@ def forecast_hours(rng: random.Random) -> None:
 CITIES = ["Saint Louis, MO", "St. Louis, MO", "Denver, CO", "Denver City, TX", "Montréal, QC, Canada", "O'Fallon, MO", "Fort Worth, TX", "Washington, DC", "Coeur d'Alene, ID", "Mount Vernon, WA", "Sainte-Foy, QC, Canada", "Billings, MT", "Mexico City, CDMX", "Winston-Salem, NC", ", Canada", "X"]
 
 
+def city_names(rng: random.Random) -> None:
+    from planner.clients import tomtom as old
+    from weather_routing.integrations.tomtom import place_directory as new
+    from weather_routing.places.city_suggestions import name_starts_with
+
+    name = rng.choice(CITIES)
+    typed = rng.choice([name, rng.choice(CITIES), name.replace("Saint", "St."), name.replace("Fort", "ft"), name.replace("'", "\u2019")])
+    typed = typed[: rng.randint(0, len(typed))]
+    for _ in range(rng.choice([0, 0, 1, 2])):
+        at = rng.randint(0, len(typed))
+        typed = typed[:at] + rng.choice([" ", ",", ".", "'", "a", "S", "é", "-", ""]) + typed[at + rng.randint(0, 1) :]
+    same(old.starts_with_typed(name, typed), name_starts_with(name, typed), f"{name!r} typed {typed!r}")
+    code, country = rng.choice([("US", "United States"), ("CA", "Canada"), ("MX", "Mexico"), ("USA", "United States"), (None, None)])
+    address = {"freeformAddress": rng.choice([name, "Toronto ON", "Paris ON", "", None]), "countryCode": code, "country": country, "countrySubdivision": rng.choice(["MO", "ON", "CO", None]), "countrySubdivisionName": rng.choice(["Missouri", "Ontario", "CO", None])}
+    for fallback in ("", typed):
+        displayed = old._place_name(address, fallback)
+        same(displayed, new._displayed_name(address, fallback))
+        same(old._spellings(address, displayed), new._other_spellings(address, displayed))
+
+
+def recommendation(rng: random.Random) -> None:
+    from planner.logic import ranking as old
+    from planner.logic.risk import RiskLevel
+    from weather_routing.risk import recommendation as new
+    from weather_routing.risk.route_exposure import measure_exposure
+    from weather_routing.risk.weather_risk import HazardLevel
+
+    olds, news = [], []
+    for route_id in rng.sample("ABC", rng.randint(1, 3)):
+        choices = rng.choice([[None], [0, 4], [0, 1], [0, 1, 2, 3], [0, 1, 2, 3, 4, None]])
+        levels = [rng.choice(choices) for _ in range(rng.randint(1, 12))]
+        metres = [rng.choice([0.0, 10.0, 40_233.6, rng.uniform(0, 80_000)]) for _ in levels]
+        seconds = rng.choice([36_000.0, 36_000.4, rng.uniform(3_600, 90_000)])
+        a = old.summarize([None if level is None else RiskLevel(level) for level in levels], metres)
+        b = measure_exposure((None if level is None else HazardLevel(level), m) for level, m in zip(levels, metres))
+        same(list(vars(a).values()), list(astuple(b)))
+        olds.append(old.RouteScore(route_id, a, seconds))
+        news.append(new.RouteCandidate(route_id, b, seconds))
+    a, b = old.recommend(olds), new.recommend_route(news)
+    same([a.route_id, a.warnings, *(r.route_id for r in old.rank_routes(olds))], [b.route_letter, b.cautions, *b.route_letters_by_rank])
+
+
+def lines(rng: random.Random) -> None:
+    from planner.logic import geo as old
+    from weather_routing.geography.polyline import Polyline, simplified
+
+    points = road(rng)
+    line = Polyline(points)
+    distances = old.cumulative_distances_m(points)
+    same(distances, line.offsets_m)
+    same(old.resample(points, spacing := rng.uniform(300, 5_000)), line.sampled_every(spacing))
+    same(old.interpolate(points, distances, at := rng.uniform(-10, distances[-1] + 10)), line.point_at(at))
+    same(old.simplify(points, tolerance := rng.choice([1, 15, 200])), simplified(points, tolerance))
+
+
