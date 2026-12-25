@@ -416,3 +416,73 @@
   }
 }
 
+/* On the start page the form is one wide panel: the places on a line, then the rest and the button. */
+@media (min-width: 960px) {
+  .is-start .trip-form {
+    display: grid;
+    grid-template-columns: minmax(270px, 1fr) auto minmax(300px, 0.9fr);
+    gap: 22px 20px;
+    align-items: start;
+    margin-top: 32px;
+    padding: 28px;
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: 0 24px 60px rgb(4 16 26 / 0.45);
+  }
+
+  .is-start .places {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
+  }
+
+  .is-start .places > .field:last-child {
+    grid-column: 3;
+  }
+
+  .is-start .swap {
+    grid-row: 1;
+    align-self: start;
+    margin-top: 30px;
+  }
+
+  .is-start .swap svg {
+    transform: rotate(90deg);
+  }
+
+  .is-start .places .input {
+    height: 60px;
+    font-size: 21px;
+  }
+
+  .is-start .swap {
+    height: 60px;
+  }
+
+  .is-start .load-row {
+    flex-wrap: nowrap;
+  }
+
+  .is-start .load-row .field {
+    flex: 0 0 140px;
+  }
+
+  .is-start .button-primary {
+    margin-top: 26px;
+    height: 56px;
+  }
+
+  .is-start :is(.loading, .request-error) {
+    margin-top: 14px;
+    padding: 14px 20px;
+    border-radius: 12px;
+    background: var(--paper);
+  }
+
+  .is-start .request-error {
+    background: var(--error-wash);
+  }
+
+  .is-start .loading-text {
+    margin: 0;
+  }
+}
