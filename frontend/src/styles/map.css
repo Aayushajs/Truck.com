@@ -190,3 +190,56 @@
   z-index: 2;
 }
 
+.cp-tip .maplibregl-popup-content {
+  padding: 6px 10px 8px;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font: 15px/21px var(--font);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.cp-tip-title {
+  font-weight: 700;
+}
+
+.cp-tip-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* The card: a bar in the checkpoint's risk colour, then the route plate, title and close button. */
+.cp {
+  min-width: 272px;
+  border-top: 6px solid var(--cp-accent, var(--risk-none));
+}
+
+/* Where dots overlap, the card lists each route's checkpoint in a section of its own, under the first
+   section's close button. A list too tall for the map scrolls inside the card (TripMap.tsx sets its
+   height), without scrolling the page at its ends. */
+.cp-stack {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* The later sections' heads, without a close button, keep the first one's height and padding. */
+.cp + .cp .cp-head {
+  min-height: 42px;
+  padding-right: 14px;
+}
+
+.cp-level-0 {
+  --cp-accent: var(--risk-0);
+}
+
+.cp-level-1 {
+  --cp-accent: var(--risk-1);
+}
+
+.cp-level-2 {
+  --cp-accent: var(--risk-2);
+}
+
