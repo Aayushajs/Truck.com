@@ -232,3 +232,27 @@ def checkpoints(rng: random.Random) -> None:
     )
 
 
+def heatmaps(rng: random.Random) -> None:
+    from planner.logic import heatmap as old
+    from planner.logic.weather import ForecastSeries
+    from weather_routing.geography.polyline import Polyline
+    from weather_routing.planning import risk_heatmap as new
+    from weather_routing.planning.heatmap_grid import finest_affordable_grid
+    from weather_routing.weather.hourly_forecast import HourlyForecast
+
+    main = road(rng, max_km=1_500, max_points=80)
+    routes = [main, *(variant(rng, main) for _ in range(rng.randint(0, 2)))]
+    budget = rng.choice([5, 20, 80, 150, 250])
+    a, b = old.choose_grid(routes, budget), finest_affordable_grid([Polyline(r) for r in routes], budget)
+    same((a.cell_deg, a.band_miles), (b.cell_size_deg, b.band_width_miles))
+    same([(a.bounds(i), a.point(i)) for i in range(len(a.cells))], [((c.west, c.south, c.east, c.north), c.forecast_point) for c in b.grid_cells])
+    departure = moment(rng)
+    hours = old.frame_hours(departure)
+    same(hours, new.slider_hours(departure))
+    times = [int(hours[0].timestamp()) + 3600 * h for h in range(rng.choice([10, 50]))]
+    columns = [[rng.choice([0.0, 0.3, 26.0, 47.0, None]) for _ in times] for _ in range(5)]
+    levels = old.frame_levels([ForecastSeries.from_hourly(times, *columns)], hours, load := load_lb(rng))
+    current = new.rate_cells([HourlyForecast.from_columns(times, *columns)], hours, load)
+    same(levels, [[None if level is None else int(level) for level in row] for row in current])
+
+
