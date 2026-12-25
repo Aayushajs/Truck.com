@@ -809,3 +809,9 @@ function fadeOut(popup: Popup): void {
   window.setTimeout(() => popup.remove(), CARD_EXIT_MS)
 }
 
+/** A checkpoint the open card lists: its route's index in the plan, and its own index on the route. */
+interface CardStop {
+  route: number
+  index: number
+}
+
