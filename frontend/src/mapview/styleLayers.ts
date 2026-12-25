@@ -48,3 +48,6 @@ const DOT_ORDER: ExpressionSpecification = ['+', ['match', LEVEL_PROP, -1, 0.5, 
 
 const TOWER_CAP_ZOOM = 7.4
 
+/** Starting dot sizes, replaced for each plan by dotStyle(). */
+const FALLBACK_ZOOMS: DotZoomRange = { zA: 3.5, zB: 4.5 } // checkpoints every 25 mi at the US's latitude
+
