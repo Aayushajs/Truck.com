@@ -145,3 +145,43 @@
   animation-delay: calc(-1 * var(--day));
 }
 
+@keyframes shade {
+  0% {
+    opacity: 0.5;
+  }
+  12%,
+  16% {
+    opacity: 0.1;
+  }
+  21%,
+  31% {
+    opacity: 0;
+  }
+  38%,
+  48% {
+    opacity: 0.32;
+  }
+  55%,
+  64% {
+    opacity: 0.12;
+  }
+  72%,
+  80% {
+    opacity: 0;
+  }
+  88%,
+  100% {
+    opacity: 0.55;
+  }
+}
+
+/* Two soft flashes of lightning in the rain. */
+.highway-flash {
+  position: absolute;
+  inset: 0;
+  background: #e8eef5;
+  opacity: 0;
+  animation: flash var(--day) linear infinite;
+  animation-delay: calc(-1 * var(--day));
+}
+
