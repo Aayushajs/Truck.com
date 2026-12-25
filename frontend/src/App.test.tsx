@@ -35,3 +35,14 @@ function heldFetch() {
 const MISSING_PLACE = 'Couldn\'t find "qwxzzy". Try adding a state or country.'
 const PAIR_OF_ROUTES = () => makePlan([makeRoute('B', { rank: 1, average: 0.03 }), makeRoute('A', { rank: 2, average: 0.1 })])
 
+/** Plans once, then reopens the form and asks for a trip from "qwxzzy", leaving the request open. */
+async function planAgainAfterUnknownPlace(reply: (status: number, body: unknown) => Promise<void>) {
+  render(<App />)
+  enterTrip()
+  fireEvent.click(submitButton())
+  await reply(200, PAIR_OF_ROUTES())
+  fireEvent.click(screen.getByRole('button', { name: 'Change trip' }))
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: 'qwxzzy' } })
+  fireEvent.click(submitButton())
+}
+
