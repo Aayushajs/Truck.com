@@ -59,3 +59,61 @@ def _render_route(rated: RatedRoute, finished_plan: TripPlan) -> dict[str, Any]:
     }
 
 
+def _render_checkpoint(rated: RatedCheckpoint) -> dict[str, Any]:
+    route_checkpoint, conditions, risk = rated.checkpoint, rated.conditions, rated.risk
+    return {
+        "mile": round(route_checkpoint.along_m / METERS_IN_MILE, 1),
+        "lat": round(route_checkpoint.position[0], 5),
+        "lon": round(route_checkpoint.position[1], 5),
+        "eta": utc_timestamp(route_checkpoint.arrives_at),
+        "forecast_time": utc_timestamp(
+            rated.forecast_hours.sustained_wind_hour
+        ),  # sustained wind, at the hour nearest the ETA
+        "totals_time": utc_timestamp(
+            rated.forecast_hours.hourly_totals_hour
+        ),  # rain, snow and gusts of the hour ending then
+        "wind_mph": conditions.sustained_wind_mph,
+        "gust_mph": conditions.peak_gust_mph,
+        "rain_in_hr": conditions.rain_rate_in_hr,
+        "snow_in_hr": conditions.snow_rate_in_hr,
+        "wind_level": risk.wind,
+        "rain_level": risk.rain,
+        "snow_level": risk.snow,
+        "load_rule_applied": risk.raised_by_load,
+        "level": risk.level,
+        "covered_miles": round(route_checkpoint.covered_m / METERS_IN_MILE, 2),
+    }
+
+
+def _render_exposure(exposure: RiskExposure) -> dict[str, Any]:
+    return {
+        "miles_by_level": {
+            "low": exposure.low_miles,
+            "moderate": exposure.moderate_miles,
+            "high": exposure.high_miles,
+            "severe": exposure.severe_miles,
+            "no_travel": exposure.no_travel_miles,
+            "no_data": exposure.no_data_miles,
+        },
+        "average_risk": exposure.mean_risk,
+        "unsafe": exposure.is_unsafe,
+    }
+
+
+def _render_heatmap(risk_heatmap: Heatmap) -> dict[str, Any]:
+    return {
+        "cell_deg": risk_heatmap.grid.cell_size_deg,
+        "band_miles": risk_heatmap.grid.band_width_miles,
+        "cells": [
+            [heat_cell.west, heat_cell.south, heat_cell.east, heat_cell.north]
+            for heat_cell in risk_heatmap.grid.grid_cells
+        ],
+        "hours": [
+            utc_timestamp(shown_hour) for shown_hour in risk_heatmap.hours
+        ],  # forecast hour shown at slider position h
+        "levels": risk_heatmap.levels,  # [hour][cell], 0 (Low) to 4 (No Travel) or null (No data)
+    }
+
+
+def _map_coordinate(geo_point: GeoPoint) -> list[float]:
+    return [round(geo_point[1], 5), round(geo_point[0], 5)]
