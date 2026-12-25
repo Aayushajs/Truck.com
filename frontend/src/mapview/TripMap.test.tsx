@@ -188,3 +188,37 @@ const B = makeRoute('B', { rank: 2, average: 0.1 })
 B.checkpoints = B.checkpoints.map((dot, i) => ({ ...dot, lat: 31, lon: -95 + i })) // clear of A's dots: a click opens one
 const SAMPLE_PLAN = makePlan([A, B])
 
+async function mountMap(
+  options: { plan?: TripPlan | null; spotlight?: string | null; hour?: HourSignal } = {},
+): Promise<MockMap> {
+  const { plan = SAMPLE_PLAN, spotlight = null, hour = makeHourSignal() } = options
+  render(
+    <TripMap
+      plan={plan}
+      spotlight={spotlight}
+      stacked={false}
+      hour={hour}
+      padding={() => ({ top: 0, bottom: 0, left: 0, right: 0 })}
+    />,
+  )
+  const maps = ((await import('maplibre-gl')) as unknown as { __maps: MockMap[] }).__maps
+  return maps[maps.length - 1]
+}
+
+function load(map: MockMap) {
+  act(() => {
+    map.fire('style.load')
+    map.fire('sourcedata', { tile: {} })
+    map.fire('load')
+  })
+}
+
+function tapAt(map: MockMap, point: { x: number; y: number }) {
+  act(() => map.fire('click', { point, originalEvent: new MouseEvent('click') }))
+}
+
+function tapDot(map: MockMap, i: number) {
+  const dot = A.checkpoints[i]
+  tapAt(map, map.project([dot.lon, dot.lat]))
+}
+
