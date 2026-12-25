@@ -313,3 +313,40 @@ def test_suggestions_ask_for_north_american_cities_while_the_name_is_typed():
     }
 
 
+@pytest.mark.parametrize(
+    ("typed_text", "expected"),
+    [
+        ("Chicago, IL", ["Chicago, IL"]),  # the whole name typed: one suggestion
+        ("Chicago", ["Chicago, IL", "Chicago Heights, IL"]),
+        ("chicago heights", ["Chicago Heights, IL"]),
+    ],
+)
+@responses.activate
+def test_suggestions_start_with_what_was_typed(typed_text, expected):
+    responses.get(SEARCH_URL, json=search_json("Chicago, IL", "West Chicago, IL", "Chicago Heights, IL"))
+    assert names(suggest(typed_text)) == expected
+
+
+@responses.activate
+def test_suggestions_are_named_like_geocoded_places_without_repeats_and_at_most_five():
+    responses.get(
+        SEARCH_URL,
+        json=search_json(
+            ("Toronto ON", "CA", "Canada"),
+            "Toronto, KS",
+            "Toronto, KS",
+            "Toronto, OH",
+            "Toronto, IA",
+            "Toronto, SD",
+            "Toronto, MO",
+        ),
+    )
+    assert names(suggest("Toronto")) == [
+        "Toronto, ON, Canada",
+        "Toronto, KS",
+        "Toronto, OH",
+        "Toronto, IA",
+        "Toronto, SD",
+    ]
+
+
