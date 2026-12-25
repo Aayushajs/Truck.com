@@ -148,3 +148,38 @@ export function ForecastScrubber({ heatmap, hour, riding = false, onRide, rideEn
   )
 }
 
+/** How the corridor's squares divide between the levels at the slider's hour: the squares' key, with numbers. */
+function CorridorNow({ shares }: { shares: Shares }) {
+  return (
+    <dl className="corridor-now" aria-label="Share of the corridor at each risk level">
+      {NAMES.map((name, i) => (
+        <div key={name} className={shares[i] === 0 ? 'is-none' : undefined}>
+          <dt>
+            <span className={`key-square key-square-${KEYS[i]}`} aria-hidden="true" />
+            {name}
+          </dt>
+          <dd>{formatShare(shares[i])}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** A bar for each hour: the share of the corridor's squares above Low, or without data. */
+function OutlookChart({ outlook, current }: { outlook: Shares[]; current: number }) {
+  const top = chartScale(outlook)
+  const last = outlook.length - 1
+  const calm = outlook.every(shares => concern(shares) === 0)
+  return (
+    <div className="outlook" aria-hidden="true">
+      <span className="outlook-top">{calm ? 'Low across the corridor at every hour' : `${formatShare(top)} of corridor`}</span>
+      {outlook.map((shares, h) => (
+        <span key={h} className={`outlook-hour${h === current ? ' is-current' : ''}`} style={{ left: `${(h / last) * 100}%` }}>
+          {shares.map((share, i) =>
+            i === LOW || share === 0 ? null : <span key={KEYS[i]} className={`bar-${KEYS[i]}`} style={{ height: `${(share / top) * 100}%` }} />,
+          )}
+        </span>
+      ))}
+    </div>
+  )
+}
