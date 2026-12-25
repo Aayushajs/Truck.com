@@ -107,3 +107,55 @@ def test_checkpoints_take_rain_and_snow_from_the_hour_their_eta_falls_in():
         assert checkpoint["level"] == (4 if closing_hour(arrives_at).hour % 2 else 0)
 
 
+def test_the_load_rules_apply_to_checkpoints_and_the_heatmap():
+    windy = StubForecasts(lambda point, hour: WeatherConditions(47.0, 60.0, 0.0, 0.0))  # Severe wind
+    light, heavy = plan(windy, load_weight_lb=30_000), plan(windy, load_weight_lb=30_001)
+    light_levels = {c["level"] for r in light["routes"] for c in r["checkpoints"]}
+    heavy_checkpoints = [c for r in heavy["routes"] for c in r["checkpoints"]]
+    assert light_levels == {3}
+    assert {c["level"] for c in heavy_checkpoints} == {4} and all(c["load_rule_applied"] for c in heavy_checkpoints)
+    assert {v for frame in light["heatmap"]["levels"] for v in frame} == {3}
+    assert {v for frame in heavy["heatmap"]["levels"] for v in frame} == {4}
+    assert all(r["summary"]["unsafe"] for r in heavy["routes"])
+    assert heavy["recommendation"]["warnings"][0].startswith("Every route has No Travel conditions.")
+
+
+def test_the_route_without_severe_weather_is_recommended():
+    middle = ROADS[0][len(ROADS[0]) // 2]
+    storm = WeatherConditions(50.0, 65.0, 0.0, 0.0)  # Severe at a 20,000 lb load
+    weather = StubForecasts(lambda point, hour: storm if great_circle_distance_m(point, middle) < 40_000 else CALM)
+    result = plan(weather)
+    by_id = {r["id"]: r for r in result["routes"]}
+    assert by_id["A"]["summary"]["miles_by_level"]["severe"] > 0
+    assert by_id["A"]["rank"] == 3
+    assert result["recommendation"]["route_id"] in ("B", "C")
+
+
+def test_one_weather_request_covers_every_checkpoint_and_heatmap_cell_for_48_hours():
+    weather = StubForecasts()
+    result = plan(weather)
+    assert len(weather.requests) == 1
+    points, start, end = weather.requests[0]
+    checkpoint_points = {(round(c["lat"], 2), round(c["lon"], 2)) for r in result["routes"] for c in r["checkpoints"]}
+    assert len(points) >= len(checkpoint_points)
+    assert start == closest_hour(DEPARTURE)
+    assert end >= closest_hour(DEPARTURE) + timedelta(hours=49)  # the last slider hour's rain is stamped an hour later
+
+
+def test_a_trip_longer_than_48_hours_has_forecasts_up_to_its_last_checkpoint():
+    weather = StubForecasts()
+    result = plan(
+        weather,
+        routes=StubRoutes([COAST_TO_COAST]),
+        places=COASTS,
+        trip_origin="Seattle, WA",
+        trip_destination="Miami, FL",
+    )
+    placed_checkpoints = result["routes"][0]["checkpoints"]
+    last_eta = datetime.fromisoformat(placed_checkpoints[-1]["eta"])
+    assert last_eta > DEPARTURE + timedelta(hours=58)
+    assert weather.requests[0][2] >= closing_hour(last_eta)  # the last checkpoint's rain is stamped then
+    assert all(c["level"] is not None and c["wind_mph"] is not None for c in placed_checkpoints)
+    assert result["routes"][0]["summary"]["miles_by_level"]["no_data"] == 0
+
+
