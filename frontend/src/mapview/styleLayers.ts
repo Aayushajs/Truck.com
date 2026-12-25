@@ -366,3 +366,80 @@ export function addTripLayers(map: MapLibreMap): void {
   addTruckBodies(map)
 }
 
+/** The 3D view's trucks, on top of everything. */
+function addTruckBodies(map: MapLibreMap): void {
+  const part: ExpressionSpecification = ['get', 'part']
+  map.addLayer({
+    id: 'truck-beams',
+    type: 'fill',
+    source: SOURCE_IDS.bodies,
+    filter: ['==', part, 'beam'],
+    layout: { visibility: 'none' },
+    paint: { 'fill-color': TONE.beam, 'fill-opacity': 0.17, 'fill-antialias': false },
+  })
+  map.addLayer({
+    id: 'truck-shadows',
+    type: 'fill',
+    source: SOURCE_IDS.bodies,
+    filter: ['==', part, 'shadow'],
+    layout: { visibility: 'none' },
+    paint: { 'fill-color': TONE.casing, 'fill-opacity': 0.5, 'fill-translate': [3, 3] },
+  })
+  map.addLayer({
+    id: 'truck-bodies',
+    type: 'fill-extrusion',
+    source: SOURCE_IDS.bodies,
+    filter: ['!', ['in', part, ['literal', ['shadow', 'beam', 'letter']]]],
+    layout: { visibility: 'none' },
+    paint: {
+      'fill-extrusion-color': [
+        'match', part,
+        'trailer', ['case', flag('spot'), TONE.white, TONE.trailer],
+        'cab', ['case', flag('spot'), TONE.sign, TONE.other],
+        'stripe', ['case', flag('spot'), TONE.sign, TONE.other],
+        'glass', TONE.glass,
+        'lamp', TONE.beam,
+        'tail', TONE.severe,
+        TONE.ink,
+      ],
+      'fill-extrusion-base': ['get', 'base'],
+      'fill-extrusion-height': ['get', 'top'],
+    },
+  })
+  map.addLayer({
+    id: 'truck-letters',
+    type: 'symbol',
+    source: SOURCE_IDS.bodies,
+    filter: ['==', part, 'letter'],
+    layout: {
+      visibility: 'none',
+      'text-field': ['get', 'rid'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': 13,
+      'text-offset': [0, -1],
+      'text-allow-overlap': true,
+      'text-ignore-placement': true,
+    },
+    paint: { 'text-color': TONE.ink, 'text-halo-color': TONE.white, 'text-halo-width': 1.5 },
+  })
+  // Last, so a truck parked at either end doesn't hide its name.
+  map.addLayer({
+    id: 'endpoint-labels',
+    type: 'symbol',
+    source: SOURCE_IDS.ends,
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': 12,
+      'text-variable-anchor': ['top', 'bottom', 'left', 'right'], // centred first, so a map's edge is less likely to cut it
+      'text-radial-offset': 1.1,
+      'text-justify': 'auto',
+      'text-max-width': 12,
+      'text-padding': 4,
+      'text-allow-overlap': true, // the trip's two ends always have their names
+    },
+    paint: { 'text-color': TONE.white, 'text-halo-color': TONE.casing, 'text-halo-width': 2, 'text-halo-blur': 0.5 },
+  })
+  separateBodies(map)
+}
+
