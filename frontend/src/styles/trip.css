@@ -1,0 +1,48 @@
+/* Around the drive: when to leave, what to watch for, breaks and official warnings. */
+
+.trip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.trip-actions .button-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.departures-advice {
+  margin-top: 6px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+/* A bar for each departure, with a slider laid over them. */
+.departure-track {
+  position: relative;
+  height: 72px;
+  margin-top: 14px;
+}
+
+.departure-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 2px;
+  border-bottom: 2px solid var(--ink);
+  forced-color-adjust: none;
+}
+
+.departure-bar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 3px 3px 0 0;
+  background: var(--wash);
+}
+
