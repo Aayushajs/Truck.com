@@ -132,3 +132,55 @@ export function TripEntry({ values, errors, busySince, steps, blocked, onChange,
   )
 }
 
+interface FieldProps {
+  name: InputName
+  label: string
+  error?: string
+  helper?: string
+  action?: ReactNode // a button beside the label
+  children: ReactNode
+}
+
+function FormRow({ name, label, error, helper, action, children }: FieldProps) {
+  return (
+    <div className="field">
+      <label htmlFor={name}>{label}</label>
+      {children}
+      {action}
+      {helper && (
+        <p className="helper" id={`${name}-helper`}>
+          {helper}
+        </p>
+      )}
+      {error && <RowError id={`${name}-error`} message={error} />}
+    </div>
+  )
+}
+
+function RowError({ id, message }: { id: string; message: string }) {
+  return (
+    <p className="field-error" id={id}>
+      <WarningCircleIcon size={16} weight="fill" aria-hidden />
+      {message}
+    </p>
+  )
+}
+
+function rowAria(name: InputName, errors: InputErrors, hasHelper = false) {
+  const ariaDescribedBy = [errors[name] ? `${name}-error` : '', hasHelper ? `${name}-helper` : ''].filter(Boolean).join(' ')
+  return {
+    id: name,
+    name,
+    className: 'input',
+    'aria-invalid': errors[name] ? true : undefined,
+    'aria-describedby': ariaDescribedBy || undefined,
+  }
+}
+
+function departureBounds() {
+  const now = Date.now()
+  return {
+    min: toLocalInput(new Date(now - LATE_ALLOWANCE_MS)),
+    max: toLocalInput(new Date(now + MAX_LEAD_DAYS * 24 * 3_600_000)),
+  }
+}
