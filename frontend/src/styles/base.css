@@ -118,3 +118,67 @@ h2 {
   background: var(--wash);
 }
 
+/* A route's letter: a small guide-sign panel, green for the recommended route as on the map. */
+.plate {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: #fff;
+  color: #14191c;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  forced-color-adjust: none;
+}
+
+.plate-rec {
+  border-color: #fff;
+  background: var(--sign);
+  color: #fff;
+}
+
+/* A level's dot, as its checkpoints look on the map. */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  forced-color-adjust: none;
+}
+
+.dot-0 {
+  background: var(--risk-0);
+  box-shadow: inset 0 0 0 1px rgb(23 33 29 / 0.45);
+}
+
+.dot-1 {
+  background: var(--risk-1);
+}
+
+.dot-2 {
+  background: var(--risk-2);
+}
+
+.dot-3 {
+  background: var(--risk-3);
+}
+
+.dot-4 {
+  background: var(--risk-4);
+}
+
+.dot-none {
+  background: var(--risk-none);
+  box-shadow: inset 0 0 0 2px var(--risk-none-edge);
+}
+
+@media (pointer: coarse) {
+  .button-secondary {
+    min-height: 44px;
+  }
+}
