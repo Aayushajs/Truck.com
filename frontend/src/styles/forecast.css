@@ -144,3 +144,54 @@
   background: var(--risk-1);
 }
 
+.key-square-2 {
+  background: var(--risk-2);
+}
+
+.key-square-3 {
+  background: var(--risk-3);
+}
+
+.key-square-4 {
+  background: var(--risk-4);
+}
+
+.key-square-none {
+  background: var(--hatch), var(--no-data);
+}
+
+/* The chart, with the slider laid over it: its thumb is the line that marks the hour. */
+.forecast-track {
+  position: relative;
+  height: 58px;
+  margin-top: 10px;
+}
+
+.outlook {
+  position: absolute;
+  inset: 0 calc(var(--thumb) / 2);
+  border-bottom: 2px solid var(--ink);
+  forced-color-adjust: none;
+}
+
+.outlook-top {
+  position: absolute;
+  top: -2px;
+  left: calc(var(--thumb) / -2);
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.outlook-hour {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column; /* No Travel stands on the axis, where bars are compared most easily */
+  justify-content: flex-end;
+  width: 1.6%;
+  transform: translateX(-50%);
+  opacity: 0.75;
+}
+
