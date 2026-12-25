@@ -140,3 +140,47 @@
   margin-top: 2px;
 }
 
+/* The routes: a strip each, on one clock */
+
+.lane-list {
+  margin: 14px -12px 0;
+}
+
+.lane {
+  position: relative;
+  padding: 12px;
+  border-radius: 8px;
+  transition: background-color 120ms;
+}
+
+.lane.is-spot {
+  background: var(--wash);
+}
+
+.lane.is-pinned {
+  background: var(--wash-strong);
+}
+
+.lane-button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+/* The whole lane pins its route, except the strip, which opens a checkpoint. */
+.lane-button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  content: '';
+}
+
+.lane-button:focus-visible {
+  outline: none;
+}
+
