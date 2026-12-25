@@ -778,3 +778,8 @@ function highlightRoute(map: MapLibreMap, plan: TripPlan, pointedAt: string | nu
   })
 }
 
+/** Solid trucks a little larger than the flat ones, but smaller on a phone's small map. */
+function truckScale(map: MapLibreMap): number {
+  return map.getContainer().clientWidth < 600 ? 0.75 : 1.2
+}
+
