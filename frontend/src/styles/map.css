@@ -289,3 +289,51 @@
   cursor: pointer;
 }
 
+.cp-close svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.cp-close:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  .cp-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cp + .cp .cp-head {
+    min-height: 50px;
+  }
+}
+
+.cp-body {
+  padding: 4px 14px 12px;
+}
+
+.cp-overall {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cp-overall-note {
+  color: var(--ink-3);
+}
+
+.cp-times {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin-top: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
