@@ -142,3 +142,54 @@ def _heat_grid(lettered_routes: Sequence[LetteredRoute]) -> HeatmapGrid:
     return finest_affordable_grid([path.line for path in paths], cell_budget(len(checkpoint_forecast_points)))
 
 
+def _fetch_forecasts(
+    services: TripServices,
+    placed_checkpoints: Sequence[Sequence[RouteCheckpoint]],
+    grid: HeatmapGrid,
+    hours: Sequence[datetime],
+    current_time: datetime,
+) -> tuple[Forecasts, list[str]]:
+    """One request for every checkpoint and heatmap cell, with a warning when the forecast ends too early."""
+    # An hour's rain and snow are stamped at its end, so the last hour shown needs the forecast one hour on.
+    last_needed = max(
+        closing_hour(moment) for moment in [hours[-1], *(on_route[-1].arrives_at for on_route in placed_checkpoints)]
+    )
+    last_available = services.forecasts.last_forecast_hour(current_time)
+    geo_points = _points_to_forecast(placed_checkpoints, grid)
+    forecasts = services.forecasts.hourly_forecasts(
+        [forecast_location(geo_point) for geo_point in geo_points], hours[0], min(last_needed, last_available)
+    )
+    if last_needed <= last_available:
+        return forecasts, []
+    forecast_end = f"{last_available:%b} {last_available.day} at {last_available:%H:%M} UTC"
+    return forecasts, [f"Forecasts end on {forecast_end}; from then on the map shows No data."]
+
+
+def _points_to_forecast(
+    placed_checkpoints: Sequence[Sequence[RouteCheckpoint]], grid: HeatmapGrid
+) -> Iterable[GeoPoint]:
+    for on_route in placed_checkpoints:
+        yield from (route_checkpoint.position for route_checkpoint in on_route)
+    yield from (heat_cell.forecast_point for heat_cell in grid.grid_cells)
+
+
+def _rate_route(
+    option: LetteredRoute, placed_checkpoints: Sequence[RouteCheckpoint], forecasts: Forecasts, load_weight_lb: float
+) -> RatedRoute:
+    rated_checkpoints = [
+        _rate_checkpoint(placed, forecasts[forecast_location(placed.position)], load_weight_lb)
+        for placed in placed_checkpoints
+    ]
+    exposure = measure_exposure((rated.risk.level, rated.checkpoint.covered_m) for rated in rated_checkpoints)
+    return RatedRoute(option, rated_checkpoints, exposure)
+
+
+def _rate_checkpoint(
+    route_checkpoint: RouteCheckpoint, forecast: HourlyForecast, load_weight_lb: float
+) -> RatedCheckpoint:
+    hours = ForecastHours.for_moment(route_checkpoint.arrives_at)
+    conditions = forecast.conditions_during(hours)
+    risk = rate_weather(
+        conditions.sustained_wind_mph, conditions.rain_rate_in_hr, conditions.snow_rate_in_hr, load_weight_lb
+    )
+    return RatedCheckpoint(route_checkpoint, hours, conditions, risk)
