@@ -788,3 +788,13 @@ function canTilt(plan: TripPlan | undefined): boolean {
   return plan !== undefined && hasHourControl(plan.heatmap)
 }
 
+const DAYLIGHT_STEP = 1.5 // degrees the sun moves before the map is lit again
+const RIDE_MS = 160 // how fast the riding camera catches up with the truck
+const RIDE_TURN_MS = 650 // and with the road's direction
+const MAX_FIT_ZOOM = 10
+const EDGE = 48 // px: a checkpoint closer than this to the map's edge is centred before its card opens
+const CARD_EXIT_MS = 140 // just over the card's 130 ms closing animation (styles/map.css: cp-fade-out, cp-shrink)
+// px between two dots' centres for a click to list both: about a full-size dot's radius, so one mostly
+// covers the other. Dots further apart can each be clicked on their own.
+const NEAR_PX = 6
+
