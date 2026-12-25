@@ -230,3 +230,53 @@ cp .env.example .env        # then fill in TOMTOM_API_KEY
 .venv/bin/python manage.py runserver 8001
 ```
 
+Frontend (Node 24), in a second terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5174; requests to /api go to Django on port 8001
+```
+
+To run the whole app as one service, as it is deployed: run `npm run build` in `frontend/`, then
+start Django (with `DJANGO_DEBUG=1`) and open http://127.0.0.1:8001/.
+
+Settings come from environment variables, read from `backend/.env` locally (see
+`backend/.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `TOMTOM_API_KEY` | TomTom routing, geocoding and place suggestions. |
+| `DJANGO_SECRET_KEY` | Required unless `DJANGO_DEBUG=1`. |
+| `DJANGO_DEBUG` | `1` for local development only. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host names; `*.vercel.app` is added automatically on Vercel. |
+
+The base map comes from OpenFreeMap and needs no key.
+
+## Tests
+
+```bash
+(cd backend && .venv/bin/python -m pytest)    # 5,422 tests
+(cd frontend && npm test)                     # 331 tests
+```
+
+TomTom and Open-Meteo are never called by the tests: their HTTP responses are faked. The frontend
+tests run in US Central time, so the date and daylight-saving checks give the same results anywhere.
+Types are checked with pyright (`npx pyright@1.1.414 -p pyrightconfig.json backend` from the
+repository root, after the backend setup) and `tsc` (run by `npm run build`), and the frontend is
+linted with oxlint (`npm run lint` in `frontend/`).
+
+## Backend results
+
+The backend started from [weather-aware-truck-routing](https://github.com/aneesmalikdev/weather-aware-truck-routing)
+("Original" below) and was rewritten with the same API and planning rules.
+These are the measurements on 25 December 2026;
+[backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#evidence) says how to repeat them.
+
+| | Original | Now |
+|---|---|---|
+| Backend tests | 391 | 5,422, all passing on Python 3.13 and 3.14 |
+| Known vulnerabilities (pip-audit) | 11, in Django 5.2.18 | none, with Django 5.2.20 |
+| Dallas to Denver, server time | 517 ms | 324 ms (-37 %) |
+| Miami to Seattle, server time | 1,574 ms | 962 ms (-39 %) |
+
