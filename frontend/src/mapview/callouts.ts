@@ -98,3 +98,50 @@ export function loadRuleText(checkpoint: RouteCheckpoint): string | null {
   return null
 }
 
+/** Why the overall risk is No data, when it is. */
+export function missingText(checkpoint: RouteCheckpoint): string | null {
+  if (checkpoint.level !== null) return null
+  const known = [checkpoint.wind_mph, checkpoint.rain_in_hr, checkpoint.snow_in_hr].filter(value => value !== null)
+  return known.length === 0 ? 'No forecast for this place and hour.' : 'Part of the forecast is missing, so the risk is unknown.'
+}
+
+function makeCloseButton(onClose: () => void): HTMLButtonElement {
+  const button = createEl('button', 'cp-close')
+  button.type = 'button'
+  button.setAttribute('aria-label', 'Close checkpoint details')
+  const icon = document.createElementNS(SVG_NS, 'svg')
+  icon.setAttribute('viewBox', '0 0 16 16')
+  icon.setAttribute('aria-hidden', 'true')
+  const cross = document.createElementNS(SVG_NS, 'path')
+  cross.setAttribute('d', 'M4 4l8 8M12 4l-8 8')
+  icon.append(cross)
+  button.append(icon)
+  button.addEventListener('click', onClose)
+  return button
+}
+
+function factorLine(name: string, value: string, level: HTMLElement, decides: boolean): HTMLTableRowElement {
+  const row = createEl('tr', decides ? 'cp-decides' : '')
+  const levelTd = createEl('td', 'cp-level')
+  levelTd.append(level)
+  row.append(createEl('th', '', name), createEl('td', 'cp-value', value), levelTd)
+  return row
+}
+
+/** A level's colour swatch and name, so colour is never the only cue. */
+function levelChip(level: RiskLevel): HTMLElement {
+  const chip = createEl('span', 'cp-swatch')
+  chip.append(createEl('span', `dot ${level === null ? 'dot-none' : `dot-${level}`}`), document.createTextNode(levelLabel(level)))
+  return chip
+}
+
+function levelTag(level: RiskLevel): HTMLElement {
+  return createEl('span', `pill pill-level pill-level-${level ?? 'none'}`, levelLabel(level))
+}
+
+function createEl<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
