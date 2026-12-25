@@ -387,3 +387,52 @@
   gap: 5px;
 }
 
+.cp-unrated {
+  color: var(--ink-3);
+}
+
+.cp-missing {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+
+/* The risk at the ETA, in words on the level's colour. */
+.pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  forced-color-adjust: none;
+}
+
+.pill-level-0 {
+  background: var(--risk-0);
+  color: var(--ink);
+}
+
+.pill-level-1 {
+  background: var(--risk-1);
+  color: var(--ink);
+}
+
+.pill-level-2 {
+  background: var(--risk-2);
+  color: var(--ink);
+}
+
+.pill-level-3 {
+  background: var(--risk-3);
+  color: #fff;
+}
+
+.pill-level-4 {
+  background: var(--risk-4);
+  color: #fff;
+}
+
+.pill-level-none {
+  background: var(--risk-none);
+  color: var(--ink);
+}
