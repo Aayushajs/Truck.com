@@ -38,3 +38,56 @@
   .trip-sheet dl {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 4pt 20pt;
+    margin: 6pt 0;
+    padding: 5pt 0;
+    border-block: 1pt solid #000;
+  }
+
+  .trip-sheet dt {
+    font-size: 9pt;
+    color: #444;
+  }
+
+  .trip-sheet dd {
+    font-weight: 600;
+  }
+
+  .trip-sheet h3 {
+    margin: 7pt 0 2pt;
+    font-size: 11pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .trip-sheet ul {
+    padding-left: 14pt;
+    list-style: disc;
+  }
+
+  .sheet-warning {
+    font-weight: 700;
+  }
+
+  .trip-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+
+  .trip-sheet :is(th, td) {
+    padding: 0.8pt 6pt 0.8pt 0;
+    border-bottom: 0.5pt solid #999;
+    text-align: left;
+  }
+
+  .trip-sheet tr {
+    break-inside: avoid;
+  }
+
+  .sheet-foot {
+    margin-top: 6pt;
+    font-size: 8.5pt;
+    color: #444;
+  }
+}
