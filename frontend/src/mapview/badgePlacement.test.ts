@@ -186,3 +186,14 @@ describe('route layout', () => {
   })
 })
 
+describe('plate window', () => {
+  it('keeps the sample at exactly 85 % (it must not round out of the window)', () => {
+    // About 911 km east, so sample 340 sits at exactly 85 %. B rejoins A at the end after bowing
+    // north from 80 %, widest at 90 %: the best sample inside the window is the one at 85 %.
+    const path = (count: number, f: (t: number) => [number, number]) => Array.from({ length: count + 1 }, (_, i) => f(i / count))
+    const line = (height: number) =>
+      path(1000, t => [-100 + 10.003 * t, 35 + (t > 0.8 ? height * Math.sin((Math.PI * (t - 0.8)) / 0.2) : 0)])
+    const { plates } = layoutBadges([{ geometry: line(0) }, { geometry: line(0.5) }])
+    expect((plates[0].position[0] + 100) / 10.003).toBeCloseTo(0.85, 9)
+  })
+})
