@@ -764,3 +764,17 @@ function litRoute(plan: TripPlan, pointedAt: string | null): string | null {
   return (plan.routes.find(route => route.id === pointedAt) ?? plan.routes.find(route => route.recommended))?.id ?? null
 }
 
+/** One route drawn strongest: the one pointed at (the others fade), or by default the recommended one. */
+function highlightRoute(map: MapLibreMap, plan: TripPlan, pointedAt: string | null): void {
+  const spotlight = plan.routes.some(route => route.id === pointedAt) ? pointedAt : null
+  plan.routes.forEach((route, r) => {
+    const spot = spotlight === null ? route.recommended : route.id === spotlight
+    const dim = spotlight !== null && route.id !== spotlight
+    for (const source of [SOURCE_IDS.routes, SOURCE_IDS.solo, SOURCE_IDS.plates, SOURCE_IDS.trucks, SOURCE_IDS.bodies]) map.setFeatureState({ source, id: r }, { spot, dim })
+    const inFocus = spotlight !== null && route.id === spotlight
+    route.checkpoints.forEach((_, i) => {
+      map.setFeatureState({ source: SOURCE_IDS.checkpoints, id: checkpointKey(r, i) }, { spot: inFocus, dim })
+    })
+  })
+}
+
