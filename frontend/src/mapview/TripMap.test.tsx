@@ -230,3 +230,69 @@ const issueCard = () => document.querySelector('.map-problem')?.textContent ?? n
 
 afterEach(() => vi.restoreAllMocks())
 
+describe('checkpoint popup', () => {
+  it('moves from dot to dot, each click showing the dot clicked and ringing it', async () => {
+    const map = await mountMap()
+    load(map)
+    tapDot(map, 0)
+    expect(popupTitle()).toBe('Route A, start (mile 0.0)')
+    tapDot(map, 1)
+    expect(popupTitle()).toBe('Route A, mile 25.0')
+    tapDot(map, 2)
+    expect(popupTitle()).toBe('Route A, destination (mile 50.0)')
+    expect(document.activeElement?.className).toBe('cp-close')
+    expect(selected(map)).toEqual([
+      [0, true],
+      [0, false],
+      [1, true],
+      [1, false],
+      [2, true],
+    ])
+  })
+
+  it('animates a card out, then removes it', async () => {
+    const map = await mountMap()
+    load(map)
+    tapDot(map, 1)
+    tapAt(map, { x: 5, y: 5 }) // no dot here
+    expect(popupTitle()).toBeNull()
+    expect(document.querySelectorAll('.cp-popup.is-closing')).toHaveLength(1)
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(document.querySelectorAll('.cp-popup')).toHaveLength(0)
+  })
+
+  it('leaves an open card alone when its dot is clicked again', async () => {
+    const map = await mountMap()
+    load(map)
+    tapDot(map, 2)
+    const card = document.querySelector('.cp-popup')
+    tapDot(map, 2)
+    expect(document.querySelectorAll('.cp-popup')).toHaveLength(1)
+    expect(document.querySelector('.cp-popup')).toBe(card)
+    expect(card?.classList.contains('cp-level-2')).toBe(true) // the tip takes the level's colour
+    expect(selected(map)).toEqual([[2, true]])
+  })
+
+  it('ignores the close button of a card that is already closing', async () => {
+    const map = await mountMap()
+    load(map)
+    tapDot(map, 0)
+    tapDot(map, 2)
+    fireEvent.click(document.querySelector('.cp-popup.is-closing .cp-close')!)
+    expect(popupTitle()).toBe('Route A, destination (mile 50.0)')
+  })
+
+  it('returns focus to the map when closed with Escape or the close button', async () => {
+    const map = await mountMap()
+    load(map)
+    tapDot(map, 1)
+    fireEvent.keyDown(document.querySelector('.cp-popup:not(.is-closing)')!, { key: 'Escape' })
+    expect(popupTitle()).toBeNull()
+    expect(document.activeElement).toBe(map.getCanvas())
+    tapDot(map, 2)
+    fireEvent.click(document.querySelector('.cp-popup:not(.is-closing) .cp-close')!)
+    expect(popupTitle()).toBeNull()
+    expect(document.activeElement).toBe(map.getCanvas())
+  })
+})
+
