@@ -461,3 +461,9 @@ export function separateBodies(map: MapLibreMap): void {
   map.addLayer(layer, 'truck-beams')
 }
 
+/** Draw the 3D view's layers, or the flat map's. */
+export function showTilted(map: MapLibreMap, tilted: boolean): void {
+  for (const id of TILTED_LAYERS) map.setLayoutProperty(id, 'visibility', tilted ? 'visible' : 'none')
+  for (const id of FLAT_LAYERS) map.setLayoutProperty(id, 'visibility', tilted ? 'none' : 'visible')
+}
+
