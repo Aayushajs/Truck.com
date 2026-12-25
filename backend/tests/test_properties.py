@@ -147,3 +147,48 @@ def test_the_proximity_index_finds_what_comparing_every_point_finds(center, offs
     assert index.nearest_number(center) == (min(near)[1] if near else None)
 
 
+@given(roads(), st.sampled_from([0.25, 0.5, 1.0, 2.0]), st.sampled_from([0.0, 48_280.32]))
+def test_every_sample_of_a_route_lies_in_a_kept_cell(road, cell_size_deg, band_width_m):
+    samples = Polyline(road).sampled_every(3_218.688)
+    grid_cells = Lattice(cell_size_deg).cells_along([samples], band_width_m)
+    assert grid_cells is not None
+    assert all((math.floor(lat / cell_size_deg), math.floor(lon / cell_size_deg)) in grid_cells for lat, lon in samples)
+
+
+CITY_NAMES = [
+    "Saint Louis, MO",
+    "Denver City, TX",
+    "Montréal, QC, Canada",
+    "O'Fallon, MO",
+    "Fort Worth, TX",
+    "Washington, DC",
+]
+
+
+@given(st.sampled_from(CITY_NAMES).flatmap(lambda name: st.tuples(st.just(name), st.integers(1, len(name)))))
+def test_every_beginning_of_a_name_finds_it(typed_so_far):
+    name, length = typed_so_far
+    assert name_starts_with(name, name[:length])
+    assert name_starts_with(name, name[:length].upper())
+
+
+@given(st.sampled_from(CITY_NAMES), st.text(max_size=40))
+def test_any_typed_text_is_matched_without_failing(name, typed_text):
+    assert name_starts_with(name, typed_text) in (True, False)
+
+
+@pytest.mark.parametrize("reason", ["Minutely", "Hourly", "Daily", "Too many concurrent requests", ""])
+@given(moment=moments)
+def test_a_rate_limit_always_says_when_to_try_again(reason, moment):
+    limit = rate_limited(reason, moment)
+    assert 2 < limit.wait_s <= 86_402
+    assert not limit.resets_soon or limit.wait_s <= 17
+
+
+@given(st.integers(0, 5_000))
+def test_batches_hold_every_location_once_and_start_with_the_smallest(count):
+    forecast_spots = [(float(n), 0.0) for n in range(count)]
+    batches = _request_batches(forecast_spots)
+    assert [location for batch in batches for location in batch] == forecast_spots
+    assert all(0 < len(batch) <= 1_000 for batch in batches)
+    assert [len(batch) for batch in batches] == sorted(len(batch) for batch in batches)
