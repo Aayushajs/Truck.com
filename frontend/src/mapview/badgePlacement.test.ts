@@ -49,3 +49,7 @@ function expectClose([lon, lat]: Point, [lon0, lat0]: Point, degrees: number) {
   expect(Math.abs(lat - lat0)).toBeLessThan(degrees)
 }
 
+function dedupe(line: Point[]): Point[] {
+  return line.filter((point, i) => i === 0 || point[0] !== line[i - 1][0] || point[1] !== line[i - 1][1])
+}
+
