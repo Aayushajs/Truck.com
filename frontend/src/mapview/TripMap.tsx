@@ -783,3 +783,8 @@ function truckScale(map: MapLibreMap): number {
   return map.getContainer().clientWidth < 600 ? 0.75 : 1.2
 }
 
+/** The 3D view stands the forecast up: a plan without one stays flat. */
+function canTilt(plan: TripPlan | undefined): boolean {
+  return plan !== undefined && hasHourControl(plan.heatmap)
+}
+
