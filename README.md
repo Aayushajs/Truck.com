@@ -146,3 +146,42 @@ flowchart LR
    when the truck passes. *Breaks and arrival* adds the stops the US hours-of-service rules require. The
    trip prints as a one-column sheet, and a link opens the form filled in.
 
+## Key decisions
+
+Where the requirements leave room, these are the choices made. [Assumptions](#assumptions) has all
+of them with the reasons; the numbers in parentheses point there.
+
+- **Edges of the risk table.** Each level starts at its lower number, so wind of 34.6 mph is Moderate
+  and 35 mph is High; a value the table puts in two levels, such as rain of exactly 0.25 in/hr, takes
+  the higher one. Only No Travel rain and snow start just above their numbers, as the table's ">"
+  says, so rain of exactly 1.00 in/hr is Severe. (1)
+- **What is rated.** Sustained wind at 10 m at the hour nearest the ETA (gusts are shown, not rated),
+  and rain including showers and snowfall in the hour the ETA falls in. (2, 7)
+- **Load rules** apply on the same wind ranges: over 30,000 lb, 45 up to 55 mph is No Travel; over
+  40,000 lb, 35 up to 45 mph is Severe. (3)
+- **No guessing.** A missing forecast value makes the risk No data; it never counts as Low. (4)
+- **ETAs** come from TomTom's timing along the route, for a truck limited to 68 mph (TomTom's own
+  truck speeds reach 75 to 80 mph and made ETAs too early). Driving is non-stop. (6)
+- **Ranking.** Fewest No Travel miles comes first, before the assignment's order. A route with any No
+  Travel miles is marked unsafe; if every route is, the least bad one is still recommended, with a
+  warning. (10, 11)
+- **Balancing risk and travel time** follows the assignment's order, which lists travel time last:
+  time decides only between routes that tie on risk as the route list shows it. A slower route can
+  therefore win on slightly lower risk; when risk decided between the top two routes, the sentence
+  under the recommendation names the fastest route and how much faster it is. (10, 27)
+- **Three routes.** TomTom's own alternatives first; any missing ones come from a point beside the
+  fastest route, searched for until 14 seconds after the start (or 12 seconds after TomTom's first
+  answer, on long trips) and kept within 1.5 times the fastest drive when possible. (13 to 15)
+- **Heatmap.** Slider position h shows the whole corridor at departure + h hours, with each route's
+  truck where it is then; the checkpoint dots keep their own ETAs. This is my reading of the "0–48
+  hour forecast slider", which doesn't say where the hours count from: counting from departure keeps
+  the slider on the trip, which can leave up to 13 days ahead, while hours counted from now could all
+  fall before it. The squares come from a grid around all routes, as fine as a budget of about 300
+  forecast locations per default plan allows (coast-to-coast plans need about 350 to 500). (16, 17)
+- **Free weather data.** Open-Meteo's free API; when its rate limit is hit, the page says when to try
+  again. TomTom's results are never cached, as its terms require. (18 to 20, 24)
+- **City suggestions** in From and To are an addition beyond the requirements, to make the form
+  quicker to fill in. (39)
+
+## API choices
+
