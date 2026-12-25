@@ -228,3 +228,5 @@ const selected = (map: MockMap) =>
   map.states.filter(s => s.source === 'checkpoints' && 'selected' in s.state).map(s => [s.id, s.state.selected])
 const issueCard = () => document.querySelector('.map-problem')?.textContent ?? null
 
+afterEach(() => vi.restoreAllMocks())
+
