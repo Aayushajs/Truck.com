@@ -43,3 +43,10 @@ const NO_FEATURES: GeoJSON.FeatureCollection = { type: 'FeatureCollection', feat
 // Not the heat: each plan's cells have their own ids, and every one is coloured when the plan is shown.
 const TRIP_SOURCES = [SOURCE_IDS.routes, SOURCE_IDS.solo, SOURCE_IDS.plates, SOURCE_IDS.checkpoints, SOURCE_IDS.ends, SOURCE_IDS.trucks, SOURCE_IDS.bodies]
 
+export interface Insets {
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
