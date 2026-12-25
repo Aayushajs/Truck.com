@@ -100,3 +100,62 @@ def test_the_finest_grid_that_fits_is_chosen_for_the_budget(budget):
         assert len(grid.grid_cells) <= budget
 
 
+def test_a_three_route_trip_of_900_miles_stays_within_300_weather_locations():
+    lines = [east_west_route(900, lat) for lat in (35.0, 36.2, 37.4)]
+    checkpoint_locations = set()
+    for line in lines:
+        route = Polyline(line)
+        for d in checkpoint_offsets_m(route.road_length_m, 25):
+            checkpoint_locations.add(forecast_location(route.point_at(d)))
+    grid = finest_affordable_grid([Polyline(line) for line in lines], cell_budget(len(checkpoint_locations)))
+    assert len(checkpoint_locations) + len(grid.grid_cells) <= FORECAST_LOCATION_TARGET
+
+
+def test_the_coarsest_option_is_the_last_resort():
+    lines = [east_west_route(2800, lat=lat) for lat in (34.0, 37.0, 40.0)]
+    grid = finest_affordable_grid([Polyline(line) for line in lines], max_cells=5)
+    assert (grid.cell_size_deg, grid.band_width_miles) == GRID_OPTIONS[-1]
+    assert len(grid.grid_cells) > 5
+
+
+@pytest.mark.parametrize(("lat", "budget"), [(25.0, 40), (36.0, 40), (47.5, 40), (36.0, 3)])
+def test_every_route_sample_lies_in_a_kept_cell(lat, budget):
+    line = east_west_route(300, lat=lat, wiggle_mi=15)
+    grid = finest_affordable_grid([Polyline(line)], max_cells=budget)
+    for lat, lon in samples(line):
+        assert any(c.south <= lat <= c.north and c.west <= lon <= c.east for c in grid.grid_cells)
+
+
+def test_cells_are_squares_on_a_fixed_lattice():
+    grid = finest_affordable_grid([Polyline([(36.1, -99.9), (36.12, -99.9)])], max_cells=1_000)
+    assert grid.cell_size_deg == 0.25
+    home = next(c for c in grid.grid_cells if c.south <= 36.1 < c.north and c.west <= -99.9 < c.east)
+    assert (home.west, home.south, home.east, home.north) == (-100.0, 36.0, -99.75, 36.25)
+
+
+def test_a_cell_a_route_crosses_takes_its_forecast_on_the_road_nearest_its_centre():
+    # On 2-degree cells (long trips) a route along a cell's southern edge runs about 55 miles from its centre.
+    line = east_west_route(900, lat=34.2)
+    grid = finest_affordable_grid([Polyline(line)], max_cells=5)
+    assert grid.cell_size_deg == 2.0
+    road = samples(line)
+    for cell in grid.grid_cells:
+        assert cell.forecast_point in road  # a route sample, on the road
+        inside = [p for p in road if cell.south <= p[0] < cell.north and cell.west <= p[1] < cell.east]
+        assert cell.forecast_point in inside
+        from_center = short_distance_m(cell.forecast_point, center(cell))
+        assert from_center == min(short_distance_m(p, center(cell)) for p in inside)
+        assert from_center > 50 * MI  # the centre is far off the road
+
+
+def test_a_cell_kept_for_the_band_takes_its_forecast_at_its_centre():
+    line = east_west_route(60, lat=36.0)
+    grid = finest_affordable_grid([Polyline(line)], max_cells=1_000)
+    road = samples(line)
+    band_only = [
+        c for c in grid.grid_cells if not any(c.south <= p[0] < c.north and c.west <= p[1] < c.east for p in road)
+    ]
+    assert band_only
+    assert all(cell.forecast_point == pytest.approx(center(cell)) for cell in band_only)
+
+
