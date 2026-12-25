@@ -140,3 +140,59 @@ const HAZARDS = [
   { key: 'no_data', name: NO_FORECAST, level: null },
 ] as const satisfies readonly { key: string; name: string; level: RiskLevel }[]
 
+/** "25.0 mi High, 12.5 mi Moderate", worst first, or that the risk is Low throughout. */
+function RiskMiles({ route }: { route: RouteOption }) {
+  const { miles_by_level: miles, average_risk: average } = route.summary
+  if (average === null) {
+    return (
+      <span className="risk-miles">
+        <RiskDot level={null} />
+        No forecast data
+      </span>
+    )
+  }
+  const met = HAZARDS.filter(({ key }) => miles[key] > 0)
+  if (met.length === 0) {
+    return (
+      <span className="risk-miles">
+        <RiskDot level={0} />
+        Low risk all the way
+      </span>
+    )
+  }
+  return met.map(({ key, name, level }, i) => (
+    <span key={key} className="risk-miles">
+      <RiskDot level={level} />
+      {showRiskMiles(miles[key])} mi {name}
+      {i < met.length - 1 && <span className="visually-hidden">, </span>}
+    </span>
+  ))
+}
+
+const NEAR_END = 0.88 // of the scale: past this a label stands before its mark
+const NARROWEST_PX = 280 // the scale on a small phone
+const LETTER_PX = 7.5
+
+/** Whether the last mark's label, which stands before its mark, would run into the one before it. */
+function crowded(marks: number[], i: number, start: number, span: number, label: (i: number) => string): boolean {
+  if (i === 0 || (marks[i] - start) / span <= NEAR_END) return false
+  const between = ((marks[i] - marks[i - 1]) / span) * NARROWEST_PX
+  return between < (label(i).length + label(i - 1).length) * LETTER_PX + 8
+}
+
+/** The strips' shared scale, in the browser's time zone. A mark names its day when it is the first of that day. */
+function Clock({ departure, span }: { departure: string; span: number }) {
+  const start = Date.parse(departure)
+  const day = (ms: number) => new Date(ms).toDateString()
+  const marks = hourTicks(span).map(h => start + h * MS_PER_HOUR)
+  const label = (i: number) => formatClock(marks[i], i === 0 || day(marks[i]) !== day(marks[i - 1]))
+  return (
+    <div className="clock" aria-hidden="true">
+      {marks.map((ms, i) => (
+        <span key={ms} className={(ms - start) / span > NEAR_END ? 'is-last' : undefined} style={{ left: `${((ms - start) / span) * 100}%` }}>
+          {crowded(marks, i, start, span, label) ? null : label(i)}
+        </span>
+      ))}
+    </div>
+  )
+}
