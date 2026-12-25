@@ -162,3 +162,29 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver
 
+interface MockMap {
+  fire: (type: string, data?: object) => void
+  project: (at: [number, number]) => { x: number; y: number }
+  getCanvas: () => HTMLCanvasElement
+  getContainer: () => HTMLElement
+  states: { source: string; id: number; state: Record<string, boolean | number> }[]
+  cleared: string[]
+  data: Map<string, GeoJSON.FeatureCollection>
+  styleGone: boolean
+  styles: string[]
+  camera: { center: { lng: number; lat: number }; zoom: number; bearing: number; pitch: number }
+  rotating: boolean
+  hidden: Set<string>
+}
+
+const A = makeRoute('A', { rank: 1 })
+A.checkpoints = [
+  makeCheckpoint({ mile: 0, lat: 33, lon: -97 }),
+  // Its own times, so a test can tell its ETA from the card's other times.
+  makeCheckpoint({ mile: 25, lat: 35, lon: -100, level: 1, eta: '2026-10-25T15:20:00Z', forecast_time: '2026-10-25T15:00:00Z', totals_time: '2026-10-25T16:00:00Z' }),
+  makeCheckpoint({ mile: 50, lat: 37, lon: -103, level: 2 }),
+]
+const B = makeRoute('B', { rank: 2, average: 0.1 })
+B.checkpoints = B.checkpoints.map((dot, i) => ({ ...dot, lat: 31, lon: -95 + i })) // clear of A's dots: a click opens one
+const SAMPLE_PLAN = makePlan([A, B])
+
