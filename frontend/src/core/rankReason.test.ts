@@ -50,3 +50,57 @@ describe('client order', () => {
   })
 })
 
+describe('why the recommended route was picked', () => {
+  it('says when it is the only route', () => {
+    expect(explainRanking([route('A', 1)])).toEqual({ text: 'The only route found.', column: null })
+  })
+
+  it('says when no other route has forecast data', () => {
+    const routes = [route('A', 1, { severe: 40, risk: 2 }), route('B', 2, { risk: null }), route('C', 3, { risk: null })]
+    expect(explainRanking(routes)).toEqual({ text: 'The only route with forecast data.', column: null })
+  })
+
+  // Route A is no better than B on any measure after the first one where they differ.
+  it.each([
+    ['no_travel', { severe: 9, risk: 2 }, { noTravel: 12.5 }, 'Fewest No Travel miles: 0 mi, against 12.5 mi on Route B.'],
+    ['severe', { severe: 25, high: 9 }, { severe: 1234.5 }, 'Fewest Severe miles: 25.0 mi, against 1,234.5 mi on Route B.'],
+    ['high', { high: 0.1, risk: 2 }, { high: 3 }, 'Fewest High miles: 0.1 mi, against 3.0 mi on Route B.'],
+    ['average_risk', { risk: 0.03 }, { risk: 1.5 }, 'Lowest average risk: 0.03, against 1.50 on Route B.'],
+  ])('marks the %s column when it differs first', (column, a, b, text) => {
+    expect(explainRanking([route('A', 1, a), route('B', 2, b)])).toEqual({ text, column })
+  })
+
+  it.each([
+    [960, 'Ties with Route B on No Travel, Severe and High miles and average risk, and is 16 min faster.'],
+    [3_900, 'Ties with Route B on No Travel, Severe and High miles and average risk, and is 1 h 5 min faster.'],
+    [60, 'Ties with Route B on No Travel, Severe and High miles and average risk, and is 1 min faster.'],
+    // 10 h 0 min against 10 h 1 min on screen
+    [59, 'Ties with Route B on No Travel, Severe and High miles and average risk, and is 1 min faster.'],
+    // both show 10 h 0 min
+    [29, 'Ties with Route B on No Travel, Severe and High miles and average risk, and is under a minute faster.'],
+  ])('marks the drive column when only drive time differs (%i s)', (seconds, text) => {
+    const routes = [route('A', 1), route('B', 2, { time: 36_000 + seconds })]
+    expect(explainRanking(routes)).toEqual({ text, column: 'drive' })
+  })
+
+  it('counts the minutes between the two drive times shown, not the seconds between the exact ones', () => {
+    // 10 h 0 min against 10 h 3 min on screen; the exact times are 122 s apart.
+    const routes = [route('A', 1, { time: 36_029 }), route('B', 2, { time: 36_151 })]
+    expect(explainRanking(routes)?.text).toBe(
+      'Ties with Route B on No Travel, Severe and High miles and average risk, and is 3 min faster.',
+    )
+  })
+
+  it('falls back to the route letter when nothing else differs', () => {
+    expect(explainRanking([route('A', 1), route('B', 2)])).toEqual({
+      text: 'Ties with Route B on every measure; listed first by route letter.',
+      column: null,
+    })
+  })
+
+  it('compares the rank-1 and rank-2 routes, whatever order they come in', () => {
+    const routes = [route('A', 3, { severe: 10 }), route('C', 2, { severe: 5 }), route('B', 1)]
+    expect(explainRanking(routes)).toEqual({ text: 'Fewest Severe miles: 0 mi, against 5.0 mi on Route C.', column: 'severe' })
+  })
+})
+
