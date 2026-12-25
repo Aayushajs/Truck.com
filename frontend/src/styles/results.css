@@ -649,3 +649,37 @@
 
 /* The map's marks */
 
+.key li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.key-mark {
+  display: grid;
+  place-items: center;
+  height: 21px;
+}
+
+.key-truck {
+  width: 32px;
+  color: #7b8a85;
+}
+
+.key-line {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: #d3d8cf;
+}
+
+.key-line-spot {
+  height: 6px;
+  border-radius: 3px;
+  background: #fff;
+}
+
