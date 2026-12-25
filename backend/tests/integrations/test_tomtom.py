@@ -49,3 +49,53 @@ def names(cities) -> list[str]:
     return [city.name for city in cities]
 
 
+def future() -> datetime:
+    return (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0)
+
+
+@responses.activate
+def test_geocode_encodes_the_place_name_and_returns_the_best_match():
+    responses.get(GEOCODE_URL, json=geocode_json("Saint Louis, MO", (38.6354, -90.2010)))
+    result = find_place("St. Louis, MO")
+    assert (result.name, result.position, result.country_iso) == ("Saint Louis, MO", (38.6354, -90.2010), "US")
+    request = responses.calls[0].request
+    assert urlsplit(str(request.url)).path == "/search/2/geocode/St.%20Louis%2C%20MO.json"
+    assert parse_qs(urlsplit(str(request.url)).query) == {
+        "key": ["test-key"],
+        "limit": ["1"],
+        "countrySet": ["US,CA,MX"],
+    }
+
+
+@responses.activate
+def test_typed_places_are_looked_up_only_in_the_us_canada_and_mexico():
+    # Searched worldwide, the Dallas ZIP code 75201 matched Ras Al Khaimah in the UAE.
+    responses.get(GEOCODE_URL, json=geocode_json("Dallas, TX 75201", (32.7876, -96.7994)))
+    assert find_place("75201").name == "Dallas, TX 75201"
+    query = parse_qs(urlsplit(str(responses.calls[0].request.url)).query)
+    assert query["countrySet"] == ["US,CA,MX"]  # the same countries as the city suggestions
+
+
+@pytest.mark.parametrize(
+    ("freeform", "country", "code", "expected"),
+    [
+        ("Paris ON", "Canada", "CA", "Paris, ON, Canada"),  # not Paris, TX
+        ("Monterrey, NL", "Mexico", "MX", "Monterrey, NL, Mexico"),
+        ("Mexico City, CDMX", "Mexico", "MX", "Mexico City, CDMX"),  # the country is already in the name
+        ("Toronto ON", "Canada", "CA", "Toronto, ON, Canada"),  # a comma before the province, as before a state
+        ("Dallas, TX", "United States", "US", "Dallas, TX"),
+    ],
+)
+@responses.activate
+def test_places_outside_the_us_are_named_with_their_country(freeform, country, code, expected):
+    responses.get(GEOCODE_URL, json=geocode_json(freeform, (48.85, 2.35), country=code, country_name=country))
+    result = find_place(freeform)
+    assert (result.name, result.country_iso) == (expected, code)
+
+
+@responses.activate
+def test_an_unknown_place_is_not_found():
+    responses.get(GEOCODE_URL, json={"summary": {"numResults": 0}, "results": []})
+    assert places().find_place("qwxzzy plorb") is None
+
+
