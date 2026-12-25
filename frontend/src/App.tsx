@@ -33,3 +33,5 @@ import type { Insets } from './mapview/TripMap'
 /** The map is most of the app's code: the form shows and works before it has arrived. */
 const TripMap = lazy(() => import('./mapview/TripMap').then(module => ({ default: module.TripMap })))
 
+const NO_POINTER: Record<LaneFocus, string | null> = { hover: null, focus: null }
+
