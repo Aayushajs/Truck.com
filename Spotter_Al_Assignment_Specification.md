@@ -37,3 +37,60 @@ Departure date   Date the trip begins
 Departure time   Planned departure time
 Load weight      Cargo weight, in pounds (lb)
 
+Validate required fields and provide clear feedback for invalid or
+incomplete input.
+4. Route Generation
+After the user submits the trip:
+1. Resolve the origin and destination.
+2. Request route alternatives from a routing provider.
+3. Generate up to three route options.
+4. Obtain route geometry and route distance/duration information.
+5. Sample weather conditions along each route.
+6. Evaluate risk using the weather thresholds and load-weight rules
+   below.
+7. Rank the routes and recommend the safest practical option.
+If the routing provider returns fewer than three alternatives, show the
+available alternatives rather than inventing routes.
+5. Weather Checkpoints and ETA
+Sample weather along each route at configurable checkpoint intervals:
+- 10 miles
+- 25 miles
+- 50 miles
+For each checkpoint:
+1. Determine its location along the route.
+2. Estimate when the truck will reach it using the departure time and
+   route progress/ETA.
+3. Request or select the weather forecast corresponding to that
+   estimated arrival time.
+4. Classify the weather risk.
+5. Display the checkpoint, ETA, weather values, and risk level.
+Important: Weather must be evaluated against the truck's estimated
+arrival time at the checkpoint---not simply against the time when the
+user submits the form.
+
+The interface should make checkpoint-level risk understandable and allow
+users to inspect the conditions behind a route's score.
+6. Weather Risk Classification
+Classify wind, rain, and snow using the following thresholds.
+6.1 Wind speed
+  Risk level           Wind speed
+  Low                Below 25 mph
+Moderate             25--34 mph
+High                 35--44 mph
+Severe               45--54 mph
+No Travel      55 mph or higher
+6.2 Rain intensity
+  Risk level       Rain intensity
+  Low            Below 0.10 in/hr
+Moderate       0.10--0.25 in/hr
+High           0.25--0.50 in/hr
+Severe         0.50--1.00 in/hr
+No Travel      Above 1.00 in/hr
+6.3 Snow intensity
+  Risk level      Snow intensity
+  Low            Below 0.5 in/hr
+Moderate        0.5--1.0 in/hr
+High            1.0--2.0 in/hr
+Severe          2.0--3.0 in/hr
+No Travel      Above 3.0 in/hr
+
