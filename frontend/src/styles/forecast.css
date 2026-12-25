@@ -46,3 +46,55 @@
   font-variant-numeric: tabular-nums;
 }
 
+.heat-offset {
+  font-size: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-basis: 100%;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+/* Beside the play button: the camera rides with the lit route's truck. */
+.ride {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 22px;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 120ms;
+}
+
+.ride:hover {
+  background: var(--wash-strong);
+}
+
+.ride[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* The squares' key, with each level's share of the corridor. */
+.corridor-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  width: 100%;
+  font-size: 15px;
+  line-height: 20px;
+}
+
