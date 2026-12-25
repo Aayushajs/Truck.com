@@ -46,3 +46,5 @@ async function planAgainAfterUnknownPlace(reply: (status: number, body: unknown)
   fireEvent.click(submitButton())
 }
 
+afterEach(() => vi.unstubAllGlobals())
+
