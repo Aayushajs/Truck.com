@@ -342,3 +342,46 @@
   }
 }
 
+/* A slot as wide as the widest step (core/progressStages.ts), so the spinner beside it stays put as the steps
+   change; each new step slides up into place. */
+.button-step {
+  flex: 0 1 14em;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: step-in 260ms ease-out both;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* While a plan is worked out: the highway (highway.css), and how long it has taken. */
+.loading {
+  margin-top: 16px;
+}
+
+.loading .highway {
+  border-radius: 8px;
+}
+
+.loading-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.loading-elapsed {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
