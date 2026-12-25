@@ -48,3 +48,55 @@ def test_budget_keeps_a_default_plan_near_300_weather_locations():
     assert cell_budget(1000) == MIN_CELL_BUDGET
 
 
+def test_grid_options_go_from_fine_to_coarse():
+    sizes = [size for size, _ in GRID_OPTIONS]
+    assert sizes == sorted(sizes)
+    assert GRID_OPTIONS[0] == (0.25, 30.0)
+    assert GRID_OPTIONS[-1][1] == 0  # last resort: only the cells the routes pass through
+
+
+def test_the_cells_along_a_route_includes_every_cell_a_route_passes_through():
+    grid_cells = Lattice(0.5).cells_along([[(36.05, -99.95), (36.95, -98.05)]], 0.0)
+    assert grid_cells is not None
+    assert {(72, -200), (73, -197)} <= grid_cells
+
+
+def test_a_route_that_cuts_a_cells_corner_keeps_that_cell():
+    # Between two 2-mile samples the route clips the corner of cell (36, -101).
+    line = [(35.965, -100.06), (36.025, -99.96)]
+    assert Lattice(1.0).cells_along([samples(line)], 0.0) == {(35, -101), (36, -101), (36, -100)}
+
+
+@pytest.mark.parametrize("sample", [(36.0, -100.0), (36.13, -99.91), (47.2, -122.3), (-33.9, 151.2)])
+def test_the_cells_along_a_route_keeps_exactly_the_cells_whose_centre_is_within_the_band(sample):
+    size, band = 0.25, 30 * MI
+    grid_cells = Lattice(size).cells_along([[sample]], band)
+    assert grid_cells is not None
+    home = (math.floor(sample[0] / size), math.floor(sample[1] / size))
+    for row in range(home[0] - 6, home[0] + 7):
+        for col in range(home[1] - 9, home[1] + 10):
+            centre = ((row + 0.5) * size, (col + 0.5) * size)
+            expected = (row, col) == home or short_distance_m(sample, centre) <= band
+            assert ((row, col) in grid_cells) == expected
+
+
+def test_the_cells_along_a_route_gives_up_when_over_the_limit():
+    line = [(36.0, -100.0 + i * 0.01) for i in range(500)]
+    assert Lattice(0.25).cells_along([line], 30 * MI, stop_above=10) is None
+
+
+@pytest.mark.parametrize("budget", [10_000, 400, 200, 120, 60, 30, 12, 5])
+def test_the_finest_grid_that_fits_is_chosen_for_the_budget(budget):
+    lines = [east_west_route(600, wiggle_mi=10)]
+    grid = finest_affordable_grid([Polyline(line) for line in lines], budget)
+    counts = [
+        len(Lattice(size).cells_along([samples(line) for line in lines], band * MI) or ())
+        for size, band in GRID_OPTIONS
+    ]
+    fitting = [i for i, count in enumerate(counts) if count <= budget]
+    expected = GRID_OPTIONS[fitting[0]] if fitting else GRID_OPTIONS[-1]
+    assert (grid.cell_size_deg, grid.band_width_miles) == expected
+    if fitting:
+        assert len(grid.grid_cells) <= budget
+
+
