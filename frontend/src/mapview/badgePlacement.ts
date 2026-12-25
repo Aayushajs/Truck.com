@@ -90,3 +90,59 @@ function toSide(x: number, y: number): BadgeSide {
   return y < 0 ? 's' : 'n'
 }
 
+/** Runs of samples at least OVERLAP_M from every other route and at least MIN_SOLO_M long, cut from the route's own
+ * line. With no other route, the whole line is one run (if it has any length). */
+function unsharedStretches(line: Polyline, along: number[], separation: number[], alone: boolean): LonLat[][] {
+  if (alone) return line.length > 0 ? [[...line.points]] : []
+  const runs: LonLat[][] = []
+  let first = 0
+  while (first < separation.length) {
+    if (separation[first] < OVERLAP_M) {
+      first++
+      continue
+    }
+    let last = first
+    while (last + 1 < separation.length && separation[last + 1] >= OVERLAP_M) last++
+    if (along[last] - along[first] >= MIN_SOLO_M) runs.push(sliceLine(line, along[first], along[last]))
+    first = last + 1
+  }
+  return runs
+}
+
+/** The line between two distances along it: interpolated ends, with the original points strictly between. */
+function sliceLine(line: Polyline, from: number, to: number): LonLat[] {
+  const first = countWhere(line.along, metres => metres <= from)
+  const end = countWhere(line.along, metres => metres < to)
+  return [positionAt(line, from), ...line.points.slice(first, end), positionAt(line, to)]
+}
+
+/** Metres east and north from a to b, equirectangular at a's latitude: accurate over the short distances that decide
+ * anything here. */
+function eastNorth([lon1, lat1]: LonLat, [lon2, lat2]: LonLat): [number, number] {
+  return [(lon2 - lon1) * Math.cos(lat1 * DEG_TO_RAD) * M_PER_DEGREE, (lat2 - lat1) * M_PER_DEGREE]
+}
+
+/** The point `east` and `north` metres from the given one. */
+function shiftPoint([lon, lat]: LonLat, east: number, north: number): LonLat {
+  return [lon + east / (Math.cos(lat * DEG_TO_RAD) * M_PER_DEGREE), lat + north / M_PER_DEGREE]
+}
+
+/** Points as flat lon, lat, cos(lat) triples, for a fast nearest-point search. */
+function flatten(points: LonLat[]): Float64Array {
+  const packed = new Float64Array(points.length * 3)
+  points.forEach(([lon, lat], i) => packed.set([lon, lat, Math.cos(lat * DEG_TO_RAD)], i * 3))
+  return packed
+}
+
+/** Metres to the nearest packed point, or Infinity when there is none. East-west gaps use the packed point's
+ * latitude, so two points mirrored across a route measure the same. */
+function nearestTo(packed: Float64Array, [lon, lat]: LonLat): number {
+  let best = Infinity
+  for (let j = 0; j < packed.length; j += 3) {
+    const dx = (packed[j] - lon) * packed[j + 2]
+    const dy = packed[j + 1] - lat
+    const squared = dx * dx + dy * dy
+    if (squared < best) best = squared
+  }
+  return Math.sqrt(best) * M_PER_DEGREE
+}
