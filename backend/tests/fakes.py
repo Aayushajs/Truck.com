@@ -174,3 +174,30 @@ def answer_open_meteo(
     add_callback(responses.POST, FORECAST_ENDPOINT, callback=callback)
 
 
+def place(name: str, position: GeoPoint, country: str = "US") -> LocatedPlace:
+    return LocatedPlace(query=name, name=name, position=position, country_iso=country)
+
+
+class FakeClock:
+    """A monotonic clock that only moves when told to."""
+
+    def __init__(self, start: float = 1000.0) -> None:
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class StubPlaces:
+    """Answers like TomTomPlaceDirectory from a list of known places."""
+
+    def __init__(self, places: dict[str, LocatedPlace] | None = None) -> None:
+        self.places = places or {"Dallas, TX": place("Dallas, TX", DALLAS), "Denver, CO": place("Denver, CO", DENVER)}
+
+    def find_place(self, typed_place: str) -> LocatedPlace | None:
+        return self.places.get(typed_place)
+
+    def search_cities(self, typed_text: str) -> list[CitySuggestion]:
+        return []
+
+
