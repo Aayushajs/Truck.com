@@ -33,3 +33,13 @@ import { type TruckPath, easeToward, truckWhere, truckPoints, truckPath } from '
 
 setWorkerUrl(workerUrl) // MapLibre 6 needs its worker's URL when bundled
 
+const CREDITS = [
+  '<a href="https://www.tomtom.com/" target="_blank" rel="noopener">Routing © TomTom</a>',
+  '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
+]
+const WEBGL_MISSING = "This browser can't draw the map (WebGL 2 is off or unavailable). The route comparison still works."
+const BASEMAP_MISSING = "The base map didn't load. Check your connection and reload the page. The route comparison still works."
+const NO_FEATURES: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+// Not the heat: each plan's cells have their own ids, and every one is coloured when the plan is shown.
+const TRIP_SOURCES = [SOURCE_IDS.routes, SOURCE_IDS.solo, SOURCE_IDS.plates, SOURCE_IDS.checkpoints, SOURCE_IDS.ends, SOURCE_IDS.trucks, SOURCE_IDS.bodies]
+
