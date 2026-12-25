@@ -149,3 +149,51 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.stops button {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.hazards button:hover,
+.stops button:hover {
+  background: var(--wash);
+}
+
+.hazard-time,
+.stop-time,
+.stops-arrival strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hazard-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hazard-mile,
+.stop-mile {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.stop-rest .stop-kind {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.stops-arrival {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.alerts {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+
