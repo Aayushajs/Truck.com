@@ -120,3 +120,7 @@ The assignment's recommendation priority is:
 Use this priority consistently when ranking routes. Do not silently
 replace it with a different scoring order.
 
+The UI should explain why a route was recommended. Show enough
+information for a user to compare routes rather than presenting only a
+single opaque score.
+
