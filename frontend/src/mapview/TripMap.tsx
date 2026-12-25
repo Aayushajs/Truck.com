@@ -798,3 +798,14 @@ const CARD_EXIT_MS = 140 // just over the card's 130 ms closing animation (style
 // covers the other. Dots further apart can each be clicked on their own.
 const NEAR_PX = 6
 
+/** Remove a card after its closing animation; at once when motion is reduced. */
+function fadeOut(popup: Popup): void {
+  const element = popup.getElement()
+  if (!element || wantsCalmMotion()) {
+    popup.remove()
+    return
+  }
+  element.classList.add('is-closing')
+  window.setTimeout(() => popup.remove(), CARD_EXIT_MS)
+}
+
