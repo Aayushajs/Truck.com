@@ -1,0 +1,47 @@
+.results {
+  animation: arrive 360ms var(--ease) backwards; /* backwards: once played, the fade during a re-plan still applies */
+}
+
+.results[inert] {
+  opacity: 0.45;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The planned trip */
+
+.trip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: start;
+  margin-top: 10px;
+}
+
+.trip-places {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.trip-to {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.trip-facts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-2);
+}
+
