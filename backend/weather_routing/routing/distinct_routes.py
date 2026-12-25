@@ -80,3 +80,9 @@ class _Shortlist:
         return True
 
 
+@dataclass(frozen=True, slots=True)
+class _ComparedRoute:
+    route: TruckRoute
+    footprint: RouteFootprint
+
+
