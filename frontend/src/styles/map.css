@@ -44,3 +44,55 @@
   color: #fff;
 }
 
+/* The far land fades into the sky while riding along; its colour follows the time of day (mapview/daylight.ts).
+   The horizon's height on the map is fixed by the riding camera's pitch. */
+.map-haze {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46%;
+  background: linear-gradient(transparent 5%, rgb(var(--haze, 196 214 226) / 0.95) 13%, rgb(var(--haze, 196 214 226) / 0.5) 36%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms;
+}
+
+.is-riding .map-haze {
+  opacity: 1;
+}
+
+/* Rain, snow and wind round the truck while riding along. */
+.weather-veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.map-frame .fit-control button {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+
+.map-frame .fit-control[hidden],
+.map-frame .view-control[hidden] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .map-frame .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Checkpoint popup */
+
+/* The card grows out of its dot and shrinks back into it. MapLibre positions .cp-popup with a
+   transform, so only its opacity animates; the scale is on the card inside. */
+.cp-popup {
+  z-index: 3; /* over the zoom buttons, when a card is too tall to clear them */
+  animation: cp-fade-in 180ms ease-out both;
+}
+
