@@ -1,0 +1,63 @@
+/* Colours and sizes. The map draws with the same colours (mapview/palette.ts). */
+
+:root {
+  color-scheme: dark;
+
+  /* The page is asphalt: the sign, the risk colours and the map's own land are what lights up on it. */
+  --paper: #171b1c;
+  --wash: #212728;
+  --wash-strong: #2c3435;
+  --raised: #4a5657;
+  --ink: #f6f7f4;
+  --ink-2: #ccd2ce;
+  --ink-3: #a3aca7;
+  --line: #323b3b;
+  --line-strong: #7b8886;
+  --land: #4a5140;
+
+  /* Guide-sign green: the recommendation, and the one button that asks for it. */
+  --sign: #007f59;
+  --sign-deep: #008560;
+  --accent: #6fe3b4; /* the green as text */
+  --error: #ff9188;
+  --error-wash: #3a1f1e;
+
+  /* Risk, Low to No Travel. */
+  --risk-0: #8edbae;
+  --risk-1: #ffc933;
+  --risk-2: #f77f16;
+  --risk-3: #d42a2a;
+  --risk-4: #a24cc4;
+  --risk-none: #98a29e;
+  --risk-none-edge: #3a443f;
+  --stop-text: #e2a5f2;
+  --hatch: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.55) 0 1.5px, transparent 1.5px 5px);
+  --no-data: #69736f;
+
+  --font: Barlow, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius: 6px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow: 0 1px 2px rgb(23 33 29 / 0.16), 0 8px 28px rgb(23 33 29 / 0.18);
+  --gutter: 20px;
+  --attrib-h: 24px; /* set by the map */
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gutter: 28px;
+  }
+}
+
+/* The cards on the map are paper: dark ink on white. */
+.map-frame {
+  color-scheme: light;
+
+  --paper: #ffffff;
+  --wash: #eef2ef;
+  --ink: #14191c;
+  --ink-2: #434f4b;
+  --ink-3: #5a6762;
+  --line: #d5dcd7;
+  --line-strong: #7f8c85;
+  color: var(--ink);
+}
