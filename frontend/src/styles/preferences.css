@@ -1,0 +1,77 @@
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+
+  .results,
+  .stretch,
+  .button-step,
+  .place-list,
+  .locate .is-finding,
+  .highway *,
+  .footer-road,
+  .map-loader *,
+  .cp-popup,
+  .cp-popup .maplibregl-popup-content {
+    animation: none;
+  }
+
+  .spinner,
+  .highway-pause {
+    display: none; /* nothing moves */
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  .segment:has(:focus-visible) span,
+  .lane-button:focus-visible::after,
+  .checkpoints tbody button:focus-visible::after {
+    outline-color: Highlight;
+  }
+
+  .segment input:checked + span,
+  .filter button[aria-pressed='true'],
+  .place-option.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .lane.is-pinned {
+    outline: 2px solid CanvasText;
+  }
+
+  .button-primary,
+  .play {
+    border: 1px solid ButtonText;
+  }
+
+  .button-primary[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .compare .is-decided {
+    outline: 2px solid Highlight;
+  }
+
+  .strip-hour,
+  .strip::after,
+  .heat-tick {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* The chart and the slider's mark over it keep their shapes, in the user's colours. */
+  .outlook,
+  .heat-range {
+    --ink: CanvasText;
+    --ink-3: CanvasText;
+    --paper: Canvas;
+    --sign: Highlight;
+    forced-color-adjust: none;
+  }
+}
