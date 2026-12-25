@@ -385,3 +385,34 @@
   font-variant-numeric: tabular-nums;
 }
 
+.request-error {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--error-wash);
+}
+
+.request-error p[role='alert'] {
+  display: flex;
+  gap: 10px;
+  font-weight: 500;
+}
+
+.request-error svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--error);
+}
+
+.retry {
+  margin: 4px 0 0 30px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .place-option {
+    padding-block: 12px;
+  }
+}
+
