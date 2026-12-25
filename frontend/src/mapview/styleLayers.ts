@@ -480,3 +480,24 @@ export function hideBaseNames(map: MapLibreMap, places: string[]): void {
   }
 }
 
+/** Dot size and ring width for a plan's checkpoint spacing (see dotZoomRange). */
+export function dotStyle({ zA, zB }: DotZoomRange): {
+  'circle-color': DataDrivenPropertyValueSpecification<string>
+  'circle-radius': DataDrivenPropertyValueSpecification<number>
+  'circle-stroke-width': DataDrivenPropertyValueSpecification<number>
+  'circle-stroke-color': DataDrivenPropertyValueSpecification<string>
+} {
+  return {
+    'circle-color': ['match', LEVEL_PROP, 0, TONE.low, 1, TONE.moderate, 2, TONE.high, 3, TONE.severe, 4, TONE.noTravel, TONE.noData],
+    'circle-radius': dotSize({ zA, zB }, 0),
+    'circle-stroke-width': [
+      'interpolate', ['linear'], ['zoom'],
+      zA - 1, ['match', LEVEL_PROP, 0, 0.4, -1, 1.25, 3, 1.25, 4, 1.25, 1],
+      zA, ['match', LEVEL_PROP, 0, 0.75, -1, 1.25, 3, 1.25, 4, 1.25, 1],
+      zB, ['match', LEVEL_PROP, 0, 1, -1, 2, 3, 2, 4, 2, 1.5],
+    ],
+    // Low is pale, so it gets a thin dark ring instead of the white one the others wear.
+    'circle-stroke-color': ['match', LEVEL_PROP, 0, 'rgba(20,25,28,0.7)', -1, TONE.noDataEdge, TONE.white],
+  }
+}
+
