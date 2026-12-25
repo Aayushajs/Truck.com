@@ -757,3 +757,135 @@ describe('waiting for the map', () => {
   })
 })
 
+describe('lost graphics', () => {
+  /** As MapLibre does when the browser takes its WebGL context away: the style goes, so sources and
+   * queries come back empty and setting feature-state throws. */
+  function dropWebgl(map: MockMap) {
+    act(() => {
+      map.styleGone = true
+      map.fire('webglcontextlost', { originalEvent: new Event('webglcontextlost') })
+    })
+  }
+  /** As MapLibre does when the context comes back: the style is rebuilt from a copy, with each source's
+   * data but no feature-state, and can be used only once it has loaded, a frame later. */
+  function regainWebgl(map: MockMap) {
+    act(() => map.fire('webglcontextrestored', { originalEvent: new Event('webglcontextrestored') }))
+    act(() => {
+      map.styleGone = false
+      map.fire('style.load')
+    })
+  }
+  /** Two heat cells over two hours, with the trucks on the slider. */
+  function withRiskGrid(routes: TripPlan['routes'], levels: RiskLevel[][]): TripPlan {
+    const cells: [number, number, number, number][] = [
+      [-97.5, 33, -97, 33.5],
+      [-97, 33, -96.5, 33.5],
+    ]
+    return makePlan(routes, {
+      heatmap: { cell_deg: 0.5, band_miles: 30, cells, hours: ['2026-10-25T14:00:00Z', '2026-10-25T15:00:00Z'], levels },
+    })
+  }
+  const afterFrame = () => act(() => new Promise(resolve => requestAnimationFrame(resolve)))
+  const heat = (states: MockMap['states']) => states.filter(s => s.source === 'heat').map(s => [s.id % GRID_ID_SPAN, s.state.lvl])
+  const lit = (states: MockMap['states'], source: string) => states.filter(s => s.source === source).map(s => [s.id, s.state] as const)
+
+  it('draws the heat colours, the spotlight, the open card’s ring and the trucks’ highlight again', async () => {
+    const hour = makeHourSignal()
+    const map = await mountMap({ plan: withRiskGrid([A, B], [[0, 1], [2, 3]]), spotlight: 'B', hour })
+    load(map)
+    act(() => hour.set(1))
+    await afterFrame()
+    tapDot(map, 1) // A's mile 25
+    dropWebgl(map)
+    const before = map.states.length
+    regainWebgl(map)
+    const after = map.states.slice(before)
+    expect(heat(after)).toEqual([
+      [0, 2],
+      [1, 3],
+    ])
+    for (const source of ['routes', 'route-solo', 'plates', 'trucks']) {
+      expect(lit(after, source)).toEqual([
+        [0, { spot: false, dim: true }],
+        [1, { spot: true, dim: false }],
+      ])
+    }
+    expect(lit(after, 'checkpoints').filter(([, state]) => 'selected' in state)).toEqual([[1, { selected: true }]])
+    expect(document.querySelector('.cp-popup .cp-title')?.textContent).toBe('Route A, mile 25.0') // the card stays open
+    expect(map.styles).toEqual([]) // MapLibre rebuilt the style itself
+  })
+
+  it('puts the trucks back where they are at the slider’s hour', async () => {
+    withViewport({ reducedMotion: true }) // parked at the hour, not driving there
+    const hour = makeHourSignal()
+    const plan = withRiskGrid([A, B], [[0, 1], [2, 3]])
+    const map = await mountMap({ plan, hour })
+    load(map)
+    act(() => hour.set(1))
+    await afterFrame()
+    dropWebgl(map)
+    regainWebgl(map)
+    const trucks = map.data.get('trucks')?.features.map(truck => (truck.geometry as GeoJSON.Point).coordinates)
+    expect(trucks).toEqual(plan.routes.map(r => truckWhere(truckPath(r), Date.parse(plan.heatmap.hours[1])).at))
+  })
+
+  it('loads the base map again when the graphics went before it had loaded', async () => {
+    const map = await mountMap()
+    dropWebgl(map) // before 'style.load': MapLibre keeps no copy of the style to rebuild
+    act(() => map.fire('webglcontextrestored', { originalEvent: new Event('webglcontextrestored') }))
+    expect(map.styles).toEqual([BASEMAP])
+    map.styleGone = false
+    load(map) // the style loads, then the map with it
+    expect(map.data.get('checkpoints')?.features).toHaveLength(6) // and the plan is drawn
+  })
+
+  it('holds back the slider, the spotlight and a new plan while the graphics are gone, then draws them', async () => {
+    const hour = makeHourSignal()
+    const props = {
+      stacked: false,
+      hour,
+      padding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    }
+    const view = render(<TripMap plan={withRiskGrid([A, B], [[0, 0], [1, 2]])} spotlight={null} {...props} />)
+    const maps = ((await import('maplibre-gl')) as unknown as { __maps: MockMap[] }).__maps
+    const map = maps[maps.length - 1]
+    load(map)
+    tapDot(map, 1)
+    dropWebgl(map)
+    const next = withRiskGrid([makeRoute('A', { rank: 1 }), makeRoute('B', { rank: 2, average: 0.1 })], [[0, 0], [4, null]])
+    next.routes[0].geometry = [
+      [-90, 30],
+      [-91, 31],
+      [-92, 32],
+    ]
+    act(() => hour.set(1)) // its squares change colour, but none of this reaches the map, which would throw
+    await afterFrame()
+    view.rerender(<TripMap plan={next} spotlight="B" {...props} />)
+    await afterFrame()
+    expect(document.querySelector('.cp-popup:not(.is-closing)')).toBeNull() // a new plan closes the card, as ever
+    const before = map.states.length
+    regainWebgl(map)
+    const after = map.states.slice(before)
+    expect(heat(after)).toEqual([
+      [0, 4],
+      [1, -1], // No data
+    ])
+    expect(lit(after, 'routes')).toEqual([
+      [0, { spot: false, dim: true }],
+      [1, { spot: true, dim: false }],
+    ])
+    expect(lit(after, 'checkpoints').filter(([, state]) => 'selected' in state)).toEqual([]) // the old card's ring went with it
+    expect(map.data.get('checkpoints')?.features).toHaveLength(6) // the new plan's dots
+    const truck = (map.data.get('trucks')?.features[0]?.geometry as GeoJSON.Point | undefined)?.coordinates
+    expect(truck).toEqual(truckWhere(truckPath(next.routes[0]), Date.parse(next.heatmap.hours[1])).at) // at the slider's hour, at once
+  })
+
+  it('finds no checkpoint under the pointer while the graphics are gone', async () => {
+    const map = await mountMap()
+    load(map)
+    dropWebgl(map)
+    tapDot(map, 1)
+    expect(popupTitle()).toBeNull()
+  })
+})
+
