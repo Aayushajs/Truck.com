@@ -48,3 +48,45 @@
   background: linear-gradient(#1b3150, #5f5f8f 38%, #e0957a 66%, #ffd39c 84%);
 }
 
+.sky-day {
+  --at: 1;
+  background: linear-gradient(#1c5a8f, #3b87c2 42%, #8fc3e2 72%, #d6ecf5 88%);
+}
+
+.sky-storm {
+  --at: 2;
+  background: linear-gradient(#222b35, #3c4855 46%, #66737f 80%);
+}
+
+.sky-snow {
+  --at: 3;
+  background: linear-gradient(#4f6273, #8797a5 46%, #c9d3da 82%);
+}
+
+.sky-night {
+  --at: 5;
+  background:
+    radial-gradient(circle at 22% 18%, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 78% 9%, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle, rgb(255 255 255 / 0.9) 0 0.9px, transparent 1.5px) 0 0 / 173px 113px,
+    radial-gradient(circle, rgb(255 255 255 / 0.7) 0 0.8px, transparent 1.3px) 61px 37px / 251px 167px,
+    radial-gradient(circle, rgb(255 255 255 / 0.5) 0 0.7px, transparent 1.2px) 127px 83px / 131px 199px,
+    radial-gradient(circle, rgb(255 255 255 / 0.35) 0 0.6px, transparent 1.1px) 19px 141px / 97px 229px,
+    linear-gradient(#040a16, #0b1b33 52%, #1d3354 84%);
+}
+
+/* The moon, over the night sky. */
+.sky-night::after {
+  content: '';
+  position: absolute;
+  top: 9%;
+  right: 7%;
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  border-radius: 50%;
+  background: #f4f1e4;
+  box-shadow:
+    inset calc(-7 * var(--u)) calc(-3 * var(--u)) 0 rgb(0 0 0 / 0.12),
+    0 0 calc(40 * var(--u)) rgb(244 241 228 / 0.35);
+}
+
