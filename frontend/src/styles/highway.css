@@ -185,3 +185,57 @@
   animation-delay: calc(-1 * var(--day));
 }
 
+@keyframes flash {
+  0%,
+  41% {
+    opacity: 0;
+  }
+  41.3% {
+    opacity: 0.3;
+  }
+  41.8%,
+  43% {
+    opacity: 0;
+  }
+  43.2% {
+    opacity: 0.2;
+  }
+  43.6%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.highway:not(.is-working) .highway-sun {
+  animation: sun var(--day) ease-in-out infinite;
+  animation-delay: calc(-1 * var(--day));
+}
+
+/* Up from behind the peaks at dawn, high by day, hidden by rain and snow clouds, down again at dusk. */
+@keyframes sun {
+  0% {
+    transform: translateY(calc(70 * var(--u)));
+  }
+  14% {
+    transform: translateY(calc(-20 * var(--u)));
+  }
+  20%,
+  30% {
+    transform: translateY(calc(-80 * var(--u))) scale(0.8);
+    opacity: 1;
+  }
+  38%,
+  60% {
+    transform: translateY(calc(-60 * var(--u))) scale(0.8);
+    opacity: 0;
+  }
+  68% {
+    transform: translateY(calc(-30 * var(--u)));
+    opacity: 1;
+  }
+  82%,
+  100% {
+    transform: translateY(calc(70 * var(--u)));
+  }
+}
+
