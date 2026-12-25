@@ -371,3 +371,51 @@
   white-space: nowrap;
 }
 
+.clock span::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--line-strong);
+  content: '';
+}
+
+/* Too near the end for its label to follow the mark: it stands before it. */
+.clock .is-last {
+  transform: translateX(-100%);
+}
+
+.clock .is-last::before {
+  right: 0;
+  left: auto;
+}
+
+/* How they rank */
+
+.compare {
+  margin-top: 14px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare thead td,
+.compare thead th {
+  padding-bottom: 8px;
+}
+
+.compare :is(td, thead th) {
+  text-align: right;
+}
+
+.compare thead .plate {
+  width: 28px;
+  height: 28px;
+  font-size: 17px;
+}
+
+.compare thead tr > :first-child {
+  width: 34%;
+}
+
