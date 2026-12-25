@@ -460,3 +460,9 @@ function withViewport({ hover = false, reducedMotion = false }: { hover?: boolea
   )
 }
 
+/** Move the mouse to a point (with `buttons` held), then let the frame that handles it run. */
+async function hoverOver(map: MockMap, point: { x: number; y: number }, buttons = 0) {
+  act(() => map.fire('mousemove', { point, originalEvent: new MouseEvent('mousemove', { buttons }) }))
+  await act(() => new Promise(resolve => requestAnimationFrame(resolve)))
+}
+
