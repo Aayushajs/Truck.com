@@ -63,3 +63,56 @@ export function cardSide(dot: ScreenPoint, size: { width: number; height: number
   return SIDES.map(side => ({ side, cost: cost(side) })).reduce((best, next) => (next.cost < best.cost ? next : best)).side
 }
 
+/** How far an open card must move on screen to sit inside `area` and 12 px clear of each obstacle (the
+ *  zoom buttons), the shortest way. MapLibre only flips a card
+ *  to the side of its dot with more room, so on a small map it can still hang over an edge. A move off one
+ *  obstacle must keep the card inside the area and off every other obstacle; when none can, the card stays
+ *  where it is and draws over the obstacle (styles/map.css: .cp-popup). */
+export function cardNudge(card: Rect, area: Rect | null, obstacles: Rect[]): { x: number; y: number } {
+  let x = area ? clampSpan(card.left, card.right, area.left, area.right) : 0
+  let y = area ? clampSpan(card.top, card.bottom, area.top, area.bottom) : 0
+  for (const o of obstacles) {
+    const p = shifted(card, x, y)
+    if (!overlaps(p, o)) continue
+    const moves = [
+      { x: o.right + EDGE_GAP - p.left, y: 0 },
+      { x: o.left - EDGE_GAP - p.right, y: 0 },
+      { x: 0, y: o.bottom + EDGE_GAP - p.top },
+      { x: 0, y: o.top - EDGE_GAP - p.bottom },
+    ].filter(move => {
+      const q = shifted(p, move.x, move.y)
+      return (!area || isWithin(q, area)) && obstacles.every(other => !overlaps(q, other))
+    })
+    if (moves.length === 0) continue
+    const best = moves.reduce((a, b) => (Math.abs(b.x + b.y) < Math.abs(a.x + a.y) ? b : a))
+    x += best.x
+    y += best.y
+  }
+  return { x, y }
+}
+
+/** Whether a card comes within 12 px of an obstacle (one with no width, such as a hidden one, never counts). */
+function overlaps(card: Rect, o: Rect): boolean {
+  return (
+    o.right > o.left &&
+    card.left < o.right + EDGE_GAP &&
+    card.right > o.left - EDGE_GAP &&
+    card.top < o.bottom + EDGE_GAP &&
+    card.bottom > o.top - EDGE_GAP
+  )
+}
+
+/** The move that brings [start, end] inside [min, max]; a span too long for it lines up with min (the
+ *  card's title and close button). */
+function clampSpan(start: number, end: number, min: number, max: number): number {
+  if (end - start > max - min || start < min) return min - start
+  return end > max ? max - end : 0
+}
+
+function shifted(box: Rect, x: number, y: number): Rect {
+  return { left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y }
+}
+
+function isWithin(box: Rect, area: Rect): boolean {
+  return box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom
+}
