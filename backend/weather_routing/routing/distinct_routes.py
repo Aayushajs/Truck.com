@@ -44,3 +44,39 @@ class RouteSource(StrEnum):
     VIA_POINT = "via_point"  # a route through a detour area
 
 
+@dataclass(frozen=True, slots=True)
+class LetteredRoute:
+    route_letter: str
+    found_by: RouteSource
+    route: TruckRoute
+
+
+@dataclass(frozen=True, slots=True)
+class DistinctRoutes:
+    options: list[LetteredRoute]
+    cautions: list[str]
+
+
+@dataclass
+class _Shortlist:
+    """The distinct routes found so far, lettered in the order they were accepted."""
+
+    options: list[LetteredRoute] = field(default_factory=list)
+    footprints: list[RouteFootprint] = field(default_factory=list)
+
+    @property
+    def missing(self) -> int:
+        return len(ROUTE_LETTERS) - len(self.options)
+
+    @property
+    def fastest(self) -> TruckRoute:
+        return self.options[0].route  # the routing service's best route comes first
+
+    def accept_if_distinct(self, found_route: TruckRoute, footprint: RouteFootprint, found_by: RouteSource) -> bool:
+        if self.missing == 0 or not footprint.is_distinct_from(self.footprints):
+            return False
+        self.options.append(LetteredRoute(ROUTE_LETTERS[len(self.options)], found_by, found_route))
+        self.footprints.append(footprint)
+        return True
+
+
