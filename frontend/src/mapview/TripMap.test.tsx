@@ -617,3 +617,36 @@ describe('heatmap ids', () => {
   })
 })
 
+describe('base map problems', () => {
+  it('shows no card when only some tiles fail, and still logs the failures', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const map = await mountMap()
+    act(() => {
+      map.fire('style.load')
+      map.fire('error', { error: new Error('one tile failed') })
+      map.fire('sourcedata', { tile: {} })
+      map.fire('load')
+    })
+    expect(issueCard()).toBeNull()
+    expect(log).toHaveBeenCalledWith(new Error('one tile failed'))
+  })
+
+  it('shows the card when the style itself fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const map = await mountMap()
+    act(() => map.fire('error', { error: new Error('style failed') }))
+    expect(issueCard()).toContain("The base map didn't load.")
+  })
+
+  it('shows the card when no tile arrived, and hides it once one does', async () => {
+    const map = await mountMap()
+    act(() => {
+      map.fire('style.load')
+      map.fire('load')
+    })
+    expect(issueCard()).toContain("The base map didn't load.")
+    act(() => map.fire('sourcedata', { tile: {} }))
+    expect(issueCard()).toBeNull()
+  })
+})
+
