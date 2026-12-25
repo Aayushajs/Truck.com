@@ -65,3 +65,95 @@ describe('heatmap slider', () => {
   })
 })
 
+describe('playing the forecast', () => {
+  afterEach(() => vi.useRealTimers())
+
+  function Riding({ hour, onRide }: { hour: HourSignal; onRide: (riding: boolean) => void }) {
+    const [riding, setRiding] = useState(false)
+    const ride = (next: boolean) => {
+      onRide(next)
+      setRiding(next)
+    }
+    return <ForecastScrubber heatmap={makeGrid()} hour={hour} riding={riding} onRide={ride} />
+  }
+  const setUp = () => {
+    vi.useFakeTimers()
+    const hour = makeHourSignal()
+    const onRide = vi.fn()
+    render(<Riding hour={hour} onRide={onRide} />)
+    return { hour, onRide }
+  }
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+  const button = (name: string) => screen.getByRole('button', { name })
+
+  it('moves an hour a step, and pauses', () => {
+    const { hour } = setUp()
+    fireEvent.click(button('Play the forecast'))
+    wait(PLAY_STEP_MS * 3)
+    expect([hour.get(), hour.pace()]).toEqual([3, PLAY_STEP_MS])
+    fireEvent.click(button('Pause the forecast'))
+    wait(PLAY_STEP_MS * 3)
+    expect(hour.get()).toBe(3)
+  })
+
+  it('stops at the last hour, and plays from departure again', () => {
+    const { hour } = setUp()
+    act(() => hour.set(47))
+    fireEvent.click(button('Play the forecast'))
+    wait(PLAY_STEP_MS * 5)
+    expect(hour.get()).toBe(48)
+    fireEvent.click(button('Play the forecast'))
+    expect(hour.get()).toBe(0)
+  })
+
+  it('stops when the slider is moved by hand', () => {
+    const { hour } = setUp()
+    fireEvent.click(button('Play the forecast'))
+    fireEvent.change(slider(), { target: { value: '20' } })
+    wait(PLAY_STEP_MS * 3)
+    expect([hour.get(), hour.pace()]).toEqual([20, 0])
+    expect(button('Play the forecast')).toBeTruthy()
+  })
+
+  it('starts the drive when riding along, at a slower step', () => {
+    const { hour, onRide } = setUp()
+    expect(RIDE_STEP_MS).toBeGreaterThan(PLAY_STEP_MS)
+    fireEvent.click(button('Ride along'))
+    expect(onRide).toHaveBeenLastCalledWith(true)
+    expect(button('Ride along').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Pause the forecast')).toBeTruthy() // it plays
+    wait(RIDE_STEP_MS - 1)
+    expect(hour.get()).toBe(0)
+    wait(1)
+    expect([hour.get(), hour.pace()]).toEqual([1, RIDE_STEP_MS])
+  })
+
+  it('ends the ride, and stops, once the truck has arrived', () => {
+    vi.useFakeTimers()
+    const hour = makeHourSignal()
+    const onRide = vi.fn()
+    render(<ForecastScrubber heatmap={makeGrid()} hour={hour} riding onRide={onRide} rideEnd={2} />)
+    fireEvent.click(button('Play the forecast'))
+    wait(RIDE_STEP_MS * 2)
+    expect(onRide).not.toHaveBeenCalled() // still rolling in
+    wait(RIDE_STEP_MS * 3)
+    expect(onRide.mock.calls).toEqual([[false]])
+    expect(hour.get()).toBe(2)
+    expect(button('Play the forecast')).toBeTruthy()
+  })
+
+  it('stops the forecast when the ride ends, from here or from the map', () => {
+    const { hour, onRide } = setUp()
+    fireEvent.click(button('Ride along'))
+    fireEvent.click(button('Ride along'))
+    expect(onRide).toHaveBeenLastCalledWith(false)
+    wait(RIDE_STEP_MS * 2)
+    expect(hour.get()).toBe(0)
+    expect(button('Play the forecast')).toBeTruthy()
+  })
+
+  it('has no ride without a map to ride on', () => {
+    render(<ForecastScrubber heatmap={makeGrid()} hour={makeHourSignal()} />)
+    expect(screen.queryByRole('button', { name: 'Ride along' })).toBeNull()
+  })
+})
