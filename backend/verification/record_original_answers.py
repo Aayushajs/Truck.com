@@ -94,3 +94,58 @@ def line(rng: random.Random) -> Case:
     return [points, spacing, tolerance], [cumulative_distances_m(points)[-1], resample(points, spacing), simplify(points, tolerance)]
 
 
+def route_comparison(rng: random.Random) -> Case:
+    from planner.logic.routes import RouteShape, is_distinct, retraced_m, via_candidates
+
+    first = road(rng, max_km=rng.choice([5, 20, 60, 200]), max_points=40)
+    if rng.random() < 0.6:  # drives back over its own road, close to it but not exactly on it
+        turn = rng.randint(len(first) // 2, len(first))
+        sway = rng.choice([0.0, 0.0008, 0.0016])
+        first[turn:turn] = [(lat + rng.uniform(-sway, sway), lon + rng.uniform(-sway, sway)) for lat, lon in reversed(first[:turn])]
+    routes = [rounded(first), rounded(variant(rng, first))]
+    areas = [[*area.position, area.radius_m] for area in via_candidates(routes[0], routes)]
+    return [routes], [is_distinct(RouteShape(routes[1]), [RouteShape(routes[0])]), retraced_m(routes[0]), areas]
+
+
+def heatmap_grid(rng: random.Random) -> Case:
+    from planner.logic.heatmap import choose_grid
+
+    first = road(rng, max_km=rng.choice([700, 3_500]), max_points=25)
+    routes, budget = [rounded(first), rounded(variant(rng, first))], rng.choice([2, 5, 20, 60])
+    grid = choose_grid(routes, budget)
+    return [routes, budget], [grid.cell_deg, grid.band_miles, [[*grid.bounds(i), *grid.point(i)] for i in range(len(grid.cells))]]
+
+
+CASES: dict[Callable[[random.Random], Case], int] = {
+    weather_risk: 1_600,
+    rain_total: 300,
+    forecast_hours: 700,
+    city_match: 1_200,
+    recommendation: 500,
+    checkpoints: 220,
+    line: 150,
+    route_comparison: 190,
+    heatmap_grid: 140,
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--original", help="a folder holding the original `planner` package; default: downloaded from GitHub")
+    options = parser.parse_args()
+    original_path = options.original or download_original()
+    load(original_path)
+    FOLDER.mkdir(exist_ok=True)
+    for ask, count in CASES.items():
+        rng, recorded = random.Random(f"recorded-{ask.__name__}"), {}
+        while len(recorded) < count:  # every input once
+            inputs, answer = ask(rng)
+            recorded[json.dumps(inputs)] = json.dumps(answer)
+        rows = ",\n".join(f"[{inputs}, {answer}]" for inputs, answer in recorded.items())
+        (FOLDER / f"{ask.__name__}.json").write_text(f"[\n{rows}\n]\n", encoding="utf-8", newline="\n")
+    if not options.original:
+        remove_download(original_path)
+
+
+if __name__ == "__main__":
+    main()
