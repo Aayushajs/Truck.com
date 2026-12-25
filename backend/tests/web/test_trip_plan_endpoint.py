@@ -164,3 +164,63 @@ def test_planning_failures_become_clear_error_responses(monkeypatch, error, stat
         assert response["Retry-After"] == "42"
 
 
+def test_a_missing_tomtom_key_is_reported(planned, settings):
+    settings.TOMTOM_API_KEY = ""
+    response = post(valid())
+    assert response.status_code == 500
+    assert response.json() == {"error": "This server has no TomTom API key configured."}
+
+
+def test_responses_are_gzipped_for_clients_that_accept_it(planned):
+    response = post(valid(), HTTP_ACCEPT_ENCODING="gzip")
+    assert response["Content-Encoding"] == "gzip"
+    assert json.loads(gzip.decompress(response.content))["padding"] == "x" * 1000
+
+
+@responses.activate
+def test_a_full_plan_request_with_tomtom_and_open_meteo_faked():
+    def geocode(request):
+        query = unquote(urlsplit(str(request.url)).path.rsplit("/", 1)[-1])
+        found = {"Dallas, TX.json": ("Dallas, TX", DALLAS), "Denver, CO.json": ("Denver, CO", DENVER)}[query]
+        return 200, {}, json.dumps(geocode_json(*found))
+
+    responses.add_callback(responses.GET, re.compile(r"https://api\.tomtom\.com/search/2/geocode/.*"), callback=geocode)
+    responses.get(
+        re.compile(r"https://api\.tomtom\.com/routing/1/calculateRoute/.*"),
+        json={"routes": [route_json(points) for points in three_roads()]},
+    )
+    answer_open_meteo(lambda t: (48.0, 60.0, 0.0, 0.0, 0.0))  # Severe wind everywhere
+
+    response = post(valid(load_lb=35_000))  # over 30,000 lb: the load rule makes it No Travel
+
+    assert response.status_code == 200, response.json()
+    plan = response.json()
+    assert [r["id"] for r in plan["routes"]] == ["A", "B", "C"]
+    assert {c["level"] for r in plan["routes"] for c in r["checkpoints"]} == {4}
+    assert all(c["load_rule_applied"] for c in plan["routes"][0]["checkpoints"])
+    assert plan["recommendation"]["warnings"][0].startswith("Every route has No Travel conditions.")
+    assert len(plan["heatmap"]["levels"]) == 49
+    assert {v for frame in plan["heatmap"]["levels"] for v in frame} == {4}
+    tomtom_calls = [call for call in responses.calls if "tomtom" in str(call.request.url)]
+    assert len(tomtom_calls) == 3  # two place searches and one route request with alternatives
+    route_url = next(str(call.request.url) for call in tomtom_calls if "calculateRoute" in str(call.request.url))
+    query = parse_qs(urlsplit(route_url).query)
+    assert query["maxAlternatives"] == ["2"]
+    assert (query["travelMode"], query["vehicleCommercial"], query["vehicleMaxSpeed"]) == (["truck"], ["true"], ["109"])
+
+
+def test_a_body_over_the_size_limit_is_refused_unread(planned, settings):
+    settings.DATA_UPLOAD_MAX_MEMORY_SIZE = 1_000
+    assert post(valid(padding="x" * 1_000)).status_code == 400
+    assert planned == []
+
+
+def test_an_unexpected_error_is_logged_with_its_traceback(monkeypatch, caplog):
+    def broken(request, services):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(trip_plan_endpoint, "build_trip_plan", broken)
+    monkeypatch.setattr(logging.getLogger("weather_routing"), "propagate", True)
+    post(valid())
+    record = next(r for r in caplog.records if r.name.startswith("weather_routing"))
+    assert record.exc_info is not None and isinstance(record.exc_info[1], RuntimeError)
