@@ -759,3 +759,8 @@ export const TripMap = memo(function TripMap({ plan, spotlight, stacked, hour, r
   )
 })
 
+/** The route drawn strongest: the one pointed at, or by default the recommended one. */
+function litRoute(plan: TripPlan, pointedAt: string | null): string | null {
+  return (plan.routes.find(route => route.id === pointedAt) ?? plan.routes.find(route => route.recommended))?.id ?? null
+}
+
