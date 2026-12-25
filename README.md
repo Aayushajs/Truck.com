@@ -92,3 +92,57 @@
 
 </details>
 
+<details>
+<summary><b>Around the drive</b></summary>
+
+- **Best time to leave,** each later hour read against the forecast.
+- **Bad weather** in the order the driver meets it; each opens on the map.
+- **Weather service warnings** in force where and when the truck passes.
+- **Breaks and arrival** under the US hours-of-service rules.
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React and MapLibre"] -->|"trip and load"| D["Django API"]
+    D -->|"places, truck routes"| T["TomTom"]
+    D -->|"hourly forecasts"| O["Open-Meteo"]
+    D -->|"routes, checkpoints, risk, heatmap"| B
+    B -.->|"warnings"| N["National Weather Service"]
+    B -.->|"map tiles"| M["OpenFreeMap, EOX, NASA"]
+```
+
+
+1. **Places.** From and To suggest US, Canadian and Mexican cities as you type, and any place in those
+   three countries, such as an address or a ZIP code, can be typed in full. "Use my location" fills in
+   From. TomTom's geocoder finds
+   both ends there, and the page shows the name it matched.
+2. **Routes.** TomTom's truck routing (commercial vehicle, 68 mph speed limiter) returns up to three
+   routes. When it returns fewer distinct ones, the server looks for more through a point beside the
+   fastest route.
+3. **Checkpoints and ETAs.** A checkpoint every 10, 25 or 50 miles along each route (25 by default),
+   plus both ends. Each ETA is the departure time plus TomTom's own travel time to that point.
+4. **Weather at each ETA.** Open-Meteo's forecast at each checkpoint's ETA: sustained wind at the
+   nearest hour, and the rain and snow of the hour the ETA falls in.
+5. **Risk.** The assignment's thresholds and load rules give each checkpoint a level from Low to No
+   Travel, the worst of its wind, rain and snow. A missing forecast shows as No data, never as Low.
+6. **Recommendation.** Routes are ranked by fewest No Travel miles, then by the assignment's order:
+   fewest Severe miles, fewest High miles, lowest average risk, shortest drive. The page says why the
+   top route won.
+7. **Route strips.** Each route is a strip as long as its drive: it rises and changes colour where the
+   truck meets worse weather, with every route on the same clock.
+8. **Map and heatmap.** Every route and checkpoint (coloured by its risk at the ETA) is on the map.
+   Pointing at a checkpoint shows its ETA and risk, and a click opens its details (every route's, where
+   dots sit on top of each other). Squares along the corridor show the risk at a single hour, picked
+   with a slider from departure (+0 h) to 48 hours after it (+48 h), and a truck on each route shows
+   where it is at that hour. In 3D the squares stand up as towers, taller for worse weather, and Ride
+   along follows the recommended route's truck through them. The land is satellite imagery, lit by where the
+   sun stands over the truck at the slider's hour; at night the cities' lights come on.
+9. **Around the drive.** *Best time to leave* reads the same drive against the forecast for each later hour and
+   names the soonest departure that meets the least bad weather. *Bad weather* lists the bad stretches in the
+   order the driver meets them. *Weather service warnings* are the US National Weather Service's, in force where and
+   when the truck passes. *Breaks and arrival* adds the stops the US hours-of-service rules require. The
+   trip prints as a one-column sheet, and a link opens the form filled in.
+
