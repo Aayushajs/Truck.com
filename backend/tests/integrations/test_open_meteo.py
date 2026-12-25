@@ -216,3 +216,60 @@ def test_trips_with_everything_cached_do_not_wait_for_another_trips_fetch():
     assert len(responses.calls) == 1
 
 
+@responses.activate
+def test_concurrent_trips_for_the_same_places_share_one_fetch():
+    answer_open_meteo()
+    shared = provider()
+    everyone_ready = threading.Barrier(8)
+
+    def plan(_):
+        everyone_ready.wait()
+        return shared.hourly_forecasts(POINTS, START, END)[POINTS[2]].stamped(END)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        conditions = list(pool.map(plan, range(8)))
+    assert len(responses.calls) == 1  # the others waited and then found the forecasts in the cache
+    assert None not in conditions and len(set(conditions)) == 1
+
+
+@responses.activate
+def test_a_failed_fetch_lets_the_next_trip_fetch():
+    responses.post(FORECAST_ENDPOINT, status=500)
+    shared = provider(fetch_turn_wait_s=0.05)
+    for _ in range(2):  # the second would be told "busy" if the first had kept its turn
+        with pytest.raises(ProviderError):
+            shared.hourly_forecasts(POINTS, START, END)
+
+
+@responses.activate
+def test_days_missing_from_the_answer_are_no_data():
+    first_day = [int(datetime(2026, 10, 25, tzinfo=UTC).timestamp()) + h * 3600 for h in range(24)]
+    responses.post(
+        FORECAST_ENDPOINT, json=[open_meteo_json(first_day), open_meteo_json([]), open_meteo_json(first_day)]
+    )
+    forecasts = provider().hourly_forecasts(POINTS, START, END)  # October 25 to 27
+    assert forecasts[POINTS[0]].stamped(START) is not None
+    assert forecasts[POINTS[0]].stamped(END) is None
+    assert forecasts[POINTS[1]].stamped(START) is None
+    provider().hourly_forecasts(POINTS, START, END)
+    assert len(responses.calls) == 1  # what came back empty is not asked for again within the hour
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"json": {"error": True, "reason": "Invalid value"}, "status": 400},
+        {"body": "<html>414 Request-URI Too Large</html>", "status": 414},
+        {"body": requests.Timeout("too slow")},
+        {"body": "Unexpected error while streaming data", "status": 200},
+        {"json": [open_meteo_json([0])], "status": 200},  # one result for three places
+        {"json": [None, None, None], "status": 200},
+        {"json": [{**open_meteo_json([0]), "hourly_units": None}] * 3, "status": 200},
+        {"json": [{**open_meteo_json([0]), "hourly": None}] * 3, "status": 200},
+    ],
+)
+@responses.activate
+def test_other_failures_are_provider_errors(answer):
+    responses.post(FORECAST_ENDPOINT, **answer)
+    with pytest.raises(ProviderError):
+        provider().hourly_forecasts(POINTS, START, END)
