@@ -102,3 +102,42 @@ def rate_weather(
     return WeatherRisk(wind, rain, snow, raised_by_load, level=worst if is_certain else None)
 
 
+def rate_wind_with_load(speed_mph: float, load_weight_lb: float) -> tuple[HazardLevel, bool]:
+    """The level for this wind and load, and whether the load made it worse."""
+    before_load = rate_wind(speed_mph)
+    if before_load in LOAD_RULES:
+        load_limit_lb, raised_level = LOAD_RULES[before_load]
+        if load_weight_lb > load_limit_lb:
+            return raised_level, True
+    return before_load, False
+
+
+def rate_wind(speed_mph: float) -> HazardLevel:
+    """Sustained wind, before the load rules."""
+    return WIND_SCALE_MPH.level_of(speed_mph)
+
+
+def rate_rain(rate_in_hr: float) -> HazardLevel:
+    """Liquid rain: rain plus showers."""
+    return RAIN_SCALE_IN_HR.level_of(rate_in_hr)
+
+
+def rate_snow(rate_in_hr: float) -> HazardLevel:
+    return SNOW_SCALE_IN_HR.level_of(rate_in_hr)
+
+
+def total_rain_in_hr(rain_in: float | None, showers_in: float | None) -> float | None:
+    """Rain and showers together. Rounded to 0.001 inch, as precise as the forecast, because 0.01 + 0.09
+    is 0.0999... in floating point and would miss the 0.10 threshold.
+
+    If one part is unknown, so is the total, unless the other part alone means No Travel.
+    """
+    known_parts = [part for part in (rain_in, showers_in) if part is not None]
+    if len(known_parts) == 2:
+        return round(sum(known_parts), 3)
+    is_decisive = bool(known_parts) and rate_rain(known_parts[0]) is HazardLevel.NO_TRAVEL
+    return known_parts[0] if is_decisive else None
+
+
+def _is_known(measured: float | None) -> "TypeIs[float]":
+    return measured is not None and math.isfinite(measured)
