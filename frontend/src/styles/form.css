@@ -194,3 +194,51 @@
   position: relative;
 }
 
+.with-suffix .input {
+  padding-right: 40px;
+}
+
+.suffix {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--ink-2);
+}
+
+.helper {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-3);
+}
+
+.field-error {
+  display: flex;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--error);
+}
+
+.field-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.load-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px 16px;
+}
+
+.load-row .field {
+  flex: 1 1 150px;
+}
+
+.segments {
+  flex: 0 1 auto;
+  min-width: 0;
+  border: 0;
+}
+
