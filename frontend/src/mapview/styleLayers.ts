@@ -443,3 +443,21 @@ function addTruckBodies(map: MapLibreMap): void {
   separateBodies(map)
 }
 
+/** The trucks stand inside the towers of the weather they drive through. This layer draws nothing: it
+ * empties the depth buffer after the towers, so the trucks show through them, as the routes do. MapLibre
+ * leaves it out when it rebuilds a lost style, so call this again then. */
+export function separateBodies(map: MapLibreMap): void {
+  if (map.getLayer(UNDER_BODIES)) return
+  const layer: CustomLayerInterface = {
+    id: UNDER_BODIES,
+    type: 'custom',
+    renderingMode: '3d',
+    render(gl) {
+      gl.depthMask(true)
+      gl.clearDepth(1)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+    },
+  }
+  map.addLayer(layer, 'truck-beams')
+}
+
