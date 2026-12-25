@@ -143,3 +143,50 @@
   border-top-right-radius: 0;
 }
 
+.cp-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-content {
+  transform-origin: 0 100%;
+  border-bottom-left-radius: 0;
+}
+
+.cp-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-content {
+  transform-origin: 100% 100%;
+  border-bottom-right-radius: 0;
+}
+
+/* A card hanging below its dot has its tip on the coloured bar, so the tip takes the bar's colour. The
+   level class is on the popup as well as the card, so --cp-accent reaches the tip. */
+.cp-popup:is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right)
+  .maplibregl-popup-tip {
+  border-bottom-color: var(--cp-accent, var(--risk-none));
+}
+
+@keyframes cp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cp-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cp-grow {
+  from {
+    transform: scale(0.86);
+  }
+}
+
+@keyframes cp-shrink {
+  to {
+    transform: scale(0.92);
+  }
+}
+
+/* The label while the mouse rests on a checkpoint: its ETA and risk. It lets the pointer through to the
+   map, so it never hides the dots it covers from the mouse, and it sits under an open card. */
+.cp-tip {
+  z-index: 2;
+}
+
