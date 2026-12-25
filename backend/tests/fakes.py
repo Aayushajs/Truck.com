@@ -201,3 +201,73 @@ class StubPlaces:
         return []
 
 
+class StubRoutes:
+    """Answers like TomTomTruckRoutes. Main queries return `routes`; queries through a detour area
+    are answered by `detour(area)`, which returns a route or raises. Records (query, timeout) calls."""
+
+    def __init__(
+        self,
+        routes: Sequence[TruckRoute],
+        detour: Callable[[DetourArea], TruckRoute] | None = None,
+        clock: FakeClock | None = None,
+        seconds_per_call: float = 0.0,
+        main_error: TripPlanningError | None = None,
+    ) -> None:
+        self.routes = list(routes)
+        self.detour = detour
+        self.clock = clock
+        self.seconds_per_call = seconds_per_call
+        self.main_error = main_error
+        self.calls: list[tuple[RouteQuery, float]] = []
+        self._clock_lock = threading.Lock()  # detour queries arrive from several threads at once
+
+    @property
+    def detour_calls(self) -> list[tuple[RouteQuery, float]]:
+        return [
+            (route_query, time_limit_s) for route_query, time_limit_s in self.calls if route_query.through is not None
+        ]
+
+    def request_routes(self, route_query: RouteQuery, time_limit_s: float) -> list[TruckRoute]:
+        self.calls.append((route_query, time_limit_s))
+        if self.clock is not None:
+            with self._clock_lock:
+                self.clock.now += self.seconds_per_call
+        if route_query.through is not None:
+            if self.detour is None:
+                raise TripPlanningError("no detours in this test")
+            return [self.detour(route_query.through)]
+        if self.main_error is not None:
+            error, self.main_error = self.main_error, None  # fail once
+            if isinstance(error, ProviderTimeout) and self.clock is not None:
+                self.clock.now += time_limit_s  # a timeout means the whole timeout went by
+            raise error
+        return self.routes[: route_query.alternatives_wanted + 1]
+
+
+class StubForecasts:
+    """Answers like OpenMeteoForecastProvider, with `weather(point, hour)` for every hour asked for."""
+
+    def __init__(self, weather: Callable[[GeoPoint, datetime], WeatherConditions | None] | None = None) -> None:
+        self.weather = weather or (lambda _point, _hour: CALM)
+        self.requests: list[tuple[list[GeoPoint], datetime, datetime]] = []
+
+    def last_forecast_hour(self, current_time: datetime) -> datetime:
+        return OpenMeteoForecastProvider().last_forecast_hour(current_time)
+
+    def hourly_forecasts(
+        self, forecast_spots: Iterable[GeoPoint], first_hour: datetime, last_hour: datetime
+    ) -> dict[GeoPoint, HourlyForecast]:
+        forecast_spots = list(dict.fromkeys(forecast_spots))
+        self.requests.append((forecast_spots, first_hour, last_hour))
+        first = first_hour.replace(minute=0, second=0, microsecond=0)
+        hours = [first + timedelta(hours=h) for h in range(int((last_hour - first) / timedelta(hours=1)) + 1)]
+        return {
+            location: HourlyForecast(
+                {
+                    int(hour.timestamp()): conditions
+                    for hour in hours
+                    if (conditions := self.weather(location, hour)) is not None
+                }
+            )
+            for location in forecast_spots
+        }
