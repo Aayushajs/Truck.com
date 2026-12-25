@@ -67,3 +67,34 @@ export function buildCheckpointPopup(route: RouteOption, index: number, onClose?
   return root
 }
 
+/** The label shown while the mouse rests on a checkpoint: which one, its ETA and its risk. The card a
+ * click opens says the same and more, so screen readers skip the label. */
+export function buildCheckpointTooltip(route: RouteOption, index: number): HTMLElement {
+  const checkpoint = route.checkpoints[index]
+  const root = createEl('div', 'cp-tip-body')
+  root.setAttribute('aria-hidden', 'true')
+  const line = createEl('p', 'cp-tip-line')
+  line.append(createEl('span', '', `ETA ${showDayTime(checkpoint.eta)}`), levelTag(checkpoint.level))
+  root.append(createEl('p', 'cp-tip-title', cardHeading(route, index)), line)
+  return root
+}
+
+export function cardHeading(route: RouteOption, index: number): string {
+  const mile = route.checkpoints[index].mile.toFixed(1)
+  if (index === 0) return `Route ${route.id}, start (mile ${mile})`
+  if (index === route.checkpoints.length - 1) return `Route ${route.id}, destination (mile ${mile})`
+  return `Route ${route.id}, mile ${mile}`
+}
+
+/** Which load rule raised the wind level, if one did. */
+export function loadRuleText(checkpoint: RouteCheckpoint): string | null {
+  if (!checkpoint.load_rule_applied) return null
+  if (checkpoint.wind_level === 4) {
+    return 'Raised from Severe to No Travel by the load rule: wind of 45 up to 55 mph with a load over 30,000 lb.'
+  }
+  if (checkpoint.wind_level === 3) {
+    return 'Raised from High to Severe by the load rule: wind of 35 up to 45 mph with a load over 40,000 lb.'
+  }
+  return null
+}
+
