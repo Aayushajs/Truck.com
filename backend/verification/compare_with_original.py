@@ -386,3 +386,51 @@ COMPARISONS: dict[Comparison, int] = {
 PROCESSES_PER_COMPARISON: dict[Comparison, int] = {whole_plans: 4, route_comparison: 2, heatmaps: 2}
 
 
+def run(name: str, original_path: str, seed: int, cases: int) -> tuple[str, int, float, str | None]:
+    load(original_path)
+    import logging
+
+    import django
+
+    django.setup()
+    logging.disable(logging.CRITICAL)
+    compare = globals()[name]
+    started = time.perf_counter()
+    for case in range(cases):
+        try:
+            compare(random.Random(f"{name}-{seed}-{case}"))
+        except Exception as error:  # a difference, or a crash in either version
+            return name, case, time.perf_counter() - started, f"seed {seed}, case {case}: {type(error).__name__}: {error}"
+    return name, cases, time.perf_counter() - started, None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scale", type=float, default=1.0, help="multiplies the number of cases")
+    parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--processes", type=int, default=6)
+    parser.add_argument("--original", help="a folder holding the original `planner` package; default: downloaded from GitHub")
+    options = parser.parse_args()
+    original_path = options.original or download_original()
+    total, failures = 0, 0
+    try:
+        with ProcessPoolExecutor(options.processes) as pool:
+            jobs = []
+            for compare in sorted(COMPARISONS, key=lambda c: c in PROCESSES_PER_COMPARISON, reverse=True):
+                parts = PROCESSES_PER_COMPARISON.get(compare, 1)
+                cases = max(1, round(COMPARISONS[compare] * options.scale / parts))
+                jobs += [pool.submit(run, compare.__name__, original_path, options.seed + part, cases) for part in range(parts)]
+            for job in jobs:
+                name, cases, seconds, failure = job.result()
+                total += cases
+                failures += failure is not None
+                print(f"{'DIFFERS' if failure else 'equal':8} {name:18} {cases:>7,} cases {seconds:6.1f} s  {failure or ''}", flush=True)
+    finally:
+        if not options.original:
+            remove_download(original_path)
+    print(f"{total:,} cases, {failures} comparisons with differences")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
