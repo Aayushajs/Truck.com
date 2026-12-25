@@ -47,3 +47,50 @@ def forecast_hours(rng: random.Random) -> Case:
     return [when.isoformat()], [iso_utc(when), iso_utc(wind_hour), iso_utc(totals_hour)]
 
 
+def city_match(rng: random.Random) -> Case:
+    from planner.clients.tomtom import starts_with_typed
+
+    name = rng.choice(CITIES)
+    typed = rng.choice([name, name, rng.choice(CITIES), name.replace("Saint", "St."), name.replace("Mount", "mt")])
+    typed = typed[: rng.randint(0, len(typed))]
+    if rng.random() < 0.6:
+        at = rng.randint(0, len(typed))
+        typed = typed[:at] + rng.choice([" ", ",", ".", "'", "a", "S", "é", "-", ""]) + typed[at + rng.randint(0, 1) :]
+    return [name, typed], starts_with_typed(name, typed)
+
+
+def recommendation(rng: random.Random) -> Case:
+    from planner.logic.ranking import RouteScore, rank_routes, recommend, summarize
+    from planner.logic.risk import RiskLevel
+
+    inputs, scores = [], []
+    for route_id in rng.sample("ABC", rng.randint(1, 3)):
+        choices = rng.choice([[None], [0, 4], [0, 1], [0, 1, 2, 3], [0, 1, 2, 3, 4, None]])
+        levels = [rng.choice(choices) for _ in range(rng.randint(1, 8))]
+        metres = [rng.choice([0.0, 10.0, 40_233.6, round(rng.uniform(0, 80_000), 1)]) for _ in levels]
+        seconds = rng.choice([36_000.0, 36_000.4, round(rng.uniform(3_600, 90_000), 1)])
+        inputs.append([route_id, levels, metres, seconds])
+        scores.append(RouteScore(route_id, summarize([None if x is None else RiskLevel(x) for x in levels], metres), seconds))
+    exposures = [list(vars(score.summary).values()) for score in scores]
+    return inputs, [[r.route_id for r in rank_routes(scores)], list(recommend(scores).warnings), exposures]
+
+
+def checkpoints(rng: random.Random) -> Case:
+    from planner.logic.geo import cumulative_distances_m
+    from planner.logic.sampling import ProgressPoint, RouteTrack, build_checkpoints
+
+    points = rounded(road(rng, max_km=400, max_points=12))
+    marks = [[i, round(m, 1), round(s, 1)] for i, m, s in timings(rng, points, cumulative_distances_m(points))]
+    departure, interval = moment(rng), rng.choice([10, 25, 50])
+    placed = build_checkpoints(RouteTrack(points, [ProgressPoint(*mark) for mark in marks]), departure, interval)
+    return [points, marks, departure.isoformat(), interval], [[c.distance_m, *c.position, c.eta.isoformat(), c.coverage_m] for c in placed]
+
+
+def line(rng: random.Random) -> Case:
+    from planner.logic.geo import cumulative_distances_m, resample, simplify
+
+    points = rounded(road(rng, max_km=60, max_points=25))
+    spacing, tolerance = round(rng.uniform(2_000, 9_000), 1), rng.choice([15, 200, 2_000])
+    return [points, spacing, tolerance], [cumulative_distances_m(points)[-1], resample(points, spacing), simplify(points, tolerance)]
+
+
