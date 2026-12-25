@@ -141,3 +141,53 @@ def test_load_rules(mph, load_weight_lb, expected, applied):
     assert rate_wind_with_load(mph, load_weight_lb) == (expected, applied)
 
 
+def test_checkpoint_risk_is_the_worst_factor_after_the_load_rules():
+    result = rate_weather(sustained_wind_mph=46.0, rain_rate_in_hr=0.30, snow_rate_in_hr=0.0, load_weight_lb=35_000)
+    assert result.wind is NO_TRAVEL and result.raised_by_load
+    assert result.rain is HIGH
+    assert result.snow is LOW
+    assert result.level is NO_TRAVEL
+
+    result = rate_weather(sustained_wind_mph=10.0, rain_rate_in_hr=0.0, snow_rate_in_hr=1.2, load_weight_lb=45_000)
+    assert result.level is HIGH
+    assert not result.raised_by_load
+
+
+def test_all_low_is_low():
+    assert (
+        rate_weather(sustained_wind_mph=5.0, rain_rate_in_hr=0.0, snow_rate_in_hr=0.0, load_weight_lb=10_000).level
+        is LOW
+    )
+
+
+def test_missing_values_mean_no_data():
+    result = rate_weather(sustained_wind_mph=40.0, rain_rate_in_hr=None, snow_rate_in_hr=0.0, load_weight_lb=0)
+    assert result.level is None
+    assert result.wind is HIGH
+    assert result.rain is None
+    assert (
+        rate_weather(sustained_wind_mph=None, rain_rate_in_hr=None, snow_rate_in_hr=None, load_weight_lb=0).level
+        is None
+    )
+
+
+def test_known_no_travel_is_not_hidden_by_missing_values():
+    assert (
+        rate_weather(sustained_wind_mph=58.0, rain_rate_in_hr=None, snow_rate_in_hr=None, load_weight_lb=0).level
+        is NO_TRAVEL
+    )
+    assert (
+        rate_weather(sustained_wind_mph=50.0, rain_rate_in_hr=None, snow_rate_in_hr=0.0, load_weight_lb=35_000).level
+        is NO_TRAVEL
+    )
+    assert (
+        rate_weather(sustained_wind_mph=None, rain_rate_in_hr=1.5, snow_rate_in_hr=None, load_weight_lb=0).level
+        is NO_TRAVEL
+    )
+
+
+def test_non_finite_values_count_as_missing():
+    assert (
+        rate_weather(sustained_wind_mph=math.nan, rain_rate_in_hr=0.0, snow_rate_in_hr=0.0, load_weight_lb=0).level
+        is None
+    )
