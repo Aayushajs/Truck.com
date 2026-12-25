@@ -241,3 +241,49 @@
   background: none;
 }
 
+.heat-range::-moz-range-track {
+  height: 100%;
+  background: none;
+}
+
+.heat-range::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: 68px;
+  border: 0;
+  border-radius: 11px;
+  background:
+    radial-gradient(circle at 50% calc(100% - 11px), var(--sign) 0 4px, var(--ink) 4.5px 10px, var(--paper) 10.5px 11px, transparent 11.5px) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 50% 14px / 2px calc(100% - 26px) no-repeat;
+  appearance: none;
+}
+
+.heat-range::-moz-range-thumb {
+  width: var(--thumb);
+  height: 68px;
+  border: 0;
+  border-radius: 11px;
+  background:
+    radial-gradient(circle at 50% calc(100% - 11px), var(--sign) 0 4px, var(--ink) 4.5px 10px, var(--paper) 10.5px 11px, transparent 11.5px) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 50% 14px / 2px calc(100% - 26px) no-repeat;
+}
+
+/* The focus ring goes round the thumb, the part that moves. */
+.heat-range:focus-visible {
+  outline: none;
+}
+
+.heat-range:focus-visible::-webkit-slider-thumb {
+  outline: 3px solid var(--ink);
+}
+
+.heat-range:focus-visible::-moz-range-thumb {
+  outline: 3px solid var(--ink);
+}
+
+/* Ticks every 6 hours, labels every 12, centred under the thumb's positions. */
+.heat-scale {
+  position: relative;
+  height: 28px;
+  margin: 0 calc(var(--thumb) / 2);
+}
+
