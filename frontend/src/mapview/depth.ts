@@ -51,3 +51,61 @@ export function growTowers(shown: Towers, target: RiskLevel[], elapsed: number):
   return { towers, settled }
 }
 
+export interface TowerProps {
+  part: 'shaft' | 'cap'
+  lvl: number
+  base: number // metres
+  height: number
+}
+
+/** The towers that stand above the ground: for each a shaft, and a cap on it. */
+export function towerFeatures(heatmap: RiskGrid, { heights, levels }: Towers): FeatureCollection<Polygon, TowerProps> {
+  const unit = heatmap.cell_deg * METERS_PER_DEGREE
+  return {
+    type: 'FeatureCollection',
+    features: heatmap.cells.flatMap((cell, i): Feature<Polygon, TowerProps>[] => {
+      const top = heights[i] * unit
+      if (!(top > 0)) return []
+      return [
+        { type: 'Feature', geometry: square(cell, GAP), properties: { part: 'shaft', lvl: levels[i], base: 0, height: top * (1 - CAP) } },
+        { type: 'Feature', geometry: square(cell, GAP), properties: { part: 'cap', lvl: levels[i], base: top * (1 - CAP), height: top } },
+      ]
+    }),
+  }
+}
+
+/** A cell with `gap` of its size taken off each side. */
+function square([west, south, east, north]: RiskGrid['cells'][number], gap: number): Polygon {
+  const x = (east - west) * gap
+  const y = (north - south) * gap
+  const [w, s, e, n] = [west + x, south + y, east - x, north - y]
+  return { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }
+}
+
+export type SolidPart = 'beam' | 'shadow' | 'wheels' | 'chassis' | 'trailer' | 'stripe' | 'tail' | 'cab' | 'glass' | 'lamp'
+
+/** A box of the truck, in px on the map: along the road (front positive), half its width, base and top, and
+ * half its width at the front where that differs. */
+type Block = [part: SolidPart, back: number, front: number, half: number, base: number, top: number, halfFront?: number]
+
+const TRUCK: Block[] = [
+  ['beam', 25, 52, 4, 0, 0, 11], // light on the road, stronger near the truck
+  ['beam', 25, 78, 4, 0, 0, 19],
+  ['shadow', -25, 26, 8, 0, 0],
+  ['wheels', -22, -17, 7, 0, 5],
+  ['wheels', -16, -11, 7, 0, 5],
+  ['wheels', 3, 8, 7, 0, 5],
+  ['wheels', 9, 14, 7, 0, 5],
+  ['wheels', 19, 23, 6.5, 0, 5],
+  ['chassis', -23, 24, 5, 3, 5],
+  ['trailer', -25, 11, 7, 5, 21],
+  ['stripe', -24.6, 10.6, 7.25, 9, 12],
+  ['tail', -25.4, -25, 6, 6, 8],
+  ['cab', 13, 21, 6.5, 4, 17],
+  ['cab', 13, 18, 5.5, 17, 20.5], // the fairing on its roof
+  ['glass', 20, 21.5, 5.5, 10.5, 15.5],
+  ['cab', 21, 26, 5.2, 4, 10],
+  ['lamp', 26, 26.5, 4.6, 5, 7],
+]
+const SAME_PLACE_PX = 26 // trucks closer than this would stand in each other: only the first is drawn
+
