@@ -93,3 +93,50 @@ def timings(rng: random.Random, points: list, distances: list[float]) -> list[tu
     return entries
 
 
+def moment(rng: random.Random) -> datetime:
+    zone = timezone(timedelta(minutes=rng.choice([-600, -300, 0, 330, 345, 765])))
+    when = START + timedelta(seconds=rng.randrange(-10**7, 10**7), microseconds=rng.choice([0, 999_999]))
+    return (when.replace(minute=rng.choice([0, 30]), second=0) if rng.random() < 0.3 else when).astimezone(zone)
+
+
+# Comparisons
+
+
+def weather_risk(rng: random.Random) -> None:
+    from planner.logic import risk as old
+    from weather_routing.risk import weather_risk as new
+
+    wind, _, rain, snow = conditions(rng)
+    load = load_lb(rng)
+    a, b = old.assess(wind, rain, snow, load), new.rate_weather(wind, rain, snow, load)
+    same(numbers(a.wind, a.rain, a.snow, a.load_rule_applied, a.level), numbers(b.wind, b.rain, b.snow, b.raised_by_load, b.level), f"{wind, rain, snow, load}")
+    showers = reading(rng, (0.1, 0.25, 1.0))
+    if not any(v is not None and not math.isfinite(v) for v in (rain, showers)):
+        same(old.combine_rain(rain, showers), new.total_rain_in_hr(rain, showers))
+
+
+def forecast_hours(rng: random.Random) -> None:
+    from planner.logic import timeutil as old
+    from planner.logic.weather import ForecastSeries, forecast_point
+    from weather_routing.weather import forecast_hours as new
+    from weather_routing.weather.hourly_forecast import HourlyForecast, forecast_location
+    from weather_routing.web.trip_plan_json import utc_timestamp
+
+    when = moment(rng)
+    same(old.iso_utc(when), utc_timestamp(when))
+    first = int(old.floor_hour(when).timestamp())
+    times = [first + 3600 * h for h in range(-1, 3) if rng.random() < 0.8]
+    rows = [(*conditions(rng)[:2], *(rng.choice([None, 0.0, 0.05, 1.2]) for _ in range(3))) for _ in times]
+    columns = [list(column) for column in zip(*rows)] if rows else [[]] * 5
+    old_wind, old_totals, met = ForecastSeries.from_hourly(times, *columns).at_eta(when)
+    hours = new.ForecastHours.for_moment(when)
+    now_met = HourlyForecast.from_columns(times, *columns).conditions_during(hours)
+    same([old_wind, old_totals], [hours.sustained_wind_hour, hours.hourly_totals_hour])
+    same([met.wind_mph, met.gust_mph, met.rain_in_hr, met.snow_in_hr], [now_met.sustained_wind_mph, now_met.peak_gust_mph, now_met.rain_rate_in_hr, now_met.snow_rate_in_hr])
+    point = (rng.uniform(-60, 60), rng.uniform(-180, 180))
+    same(forecast_point(point), forecast_location(point))
+
+
+CITIES = ["Saint Louis, MO", "St. Louis, MO", "Denver, CO", "Denver City, TX", "Montréal, QC, Canada", "O'Fallon, MO", "Fort Worth, TX", "Washington, DC", "Coeur d'Alene, ID", "Mount Vernon, WA", "Sainte-Foy, QC, Canada", "Billings, MT", "Mexico City, CDMX", "Winston-Salem, NC", ", Canada", "X"]
+
+
