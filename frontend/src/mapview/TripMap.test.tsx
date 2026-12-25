@@ -222,3 +222,9 @@ function tapDot(map: MockMap, i: number) {
   tapAt(map, map.project([dot.lon, dot.lat]))
 }
 
+/** The open card's title (a card that is closing doesn't count). */
+const popupTitle = () => document.querySelector('.cp-popup:not(.is-closing) .cp-title')?.textContent ?? null
+const selected = (map: MockMap) =>
+  map.states.filter(s => s.source === 'checkpoints' && 'selected' in s.state).map(s => [s.id, s.state.selected])
+const issueCard = () => document.querySelector('.map-problem')?.textContent ?? null
+
