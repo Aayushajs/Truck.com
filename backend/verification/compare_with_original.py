@@ -195,3 +195,40 @@ def lines(rng: random.Random) -> None:
     same(old.simplify(points, tolerance := rng.choice([1, 15, 200])), simplified(points, tolerance))
 
 
+def route_comparison(rng: random.Random) -> None:
+    from planner.logic import routes as old
+    from weather_routing.geography.polyline import Polyline
+    from weather_routing.routing.backtracking import longest_backtrack_m
+    from weather_routing.routing.detour_areas import detour_areas
+    from weather_routing.routing.route_overlap import RouteFootprint
+
+    main = road(rng, max_km=rng.choice([5, 60, 200]), max_points=150)
+    others = [variant(rng, main) for _ in range(rng.randint(1, 2))]
+    same(
+        old.is_distinct(old.RouteShape(main), [old.RouteShape(o) for o in others]),
+        RouteFootprint(Polyline(main)).is_distinct_from([RouteFootprint(Polyline(o)) for o in others]),
+    )
+    same(old.retraced_m(main), longest_backtrack_m(Polyline(main)))
+    same(
+        [(c.position, c.radius_m) for c in old.via_candidates(main, [main, *others])],
+        [(a.center, a.reach_m) for a in detour_areas(Polyline(main), [Polyline(p) for p in (main, *others)])],
+    )
+
+
+def checkpoints(rng: random.Random) -> None:
+    from planner.logic import sampling as old
+    from weather_routing.planning.placed_checkpoints import place_checkpoints
+    from weather_routing.routing.truck_route import TimedPath, TimingMark
+    from planner.logic.geo import cumulative_distances_m
+
+    points = road(rng, max_points=60)
+    entries = timings(rng, points, cumulative_distances_m(points))
+    track = old.RouteTrack(points, [old.ProgressPoint(*e) for e in entries])
+    path = TimedPath(points, [TimingMark(*e) for e in entries])
+    departure, interval = moment(rng), rng.choice([10, 25, 50])
+    same(
+        [(c.distance_m, c.position, c.eta, c.coverage_m) for c in old.build_checkpoints(track, departure, interval)],
+        [(c.along_m, c.position, c.arrives_at, c.covered_m) for c in place_checkpoints(path, departure, interval)],
+    )
+
+
