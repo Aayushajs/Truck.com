@@ -558,3 +558,53 @@
   vertical-align: bottom;
 }
 
+:is(.checkpoints, .limits) tbody tr {
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+
+:is(.checkpoints, .limits) tbody :is(th, td) {
+  height: 40px;
+  padding: 4px 0 4px 10px;
+}
+
+:is(.checkpoints, .limits) :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.checkpoints .unit {
+  display: block;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.checkpoints :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
+  text-align: right;
+}
+
+.checkpoints :is(th, td):nth-child(2),
+.checkpoint-risk {
+  white-space: nowrap;
+}
+
+.checkpoints tr > :last-child {
+  padding-left: 24px;
+}
+
+.checkpoint-risk span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.checkpoints tbody button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
