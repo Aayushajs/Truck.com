@@ -156,3 +156,9 @@ vi.mock('maplibre-gl', async importOriginal => {
   return { ...real, MapLibreMap: MockMap, NavigationControl: class {}, setWorkerUrl: () => {}, __maps: maps }
 })
 
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
+
