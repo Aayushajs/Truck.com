@@ -34,3 +34,89 @@ export function checkpointFrom(id: number): { route: number; index: number } {
   return { route: Math.floor(id / 10_000), index: id % 10_000 }
 }
 
+/** Everything the map draws for a plan. Compute once per plan: the plate layout walks every route. */
+export function tripFeatures(plan: TripPlan): TripFeatures {
+  const layout = layoutBadges(plan.routes)
+  const first = plan.routes[0].geometry
+  return {
+    routes: {
+      type: 'FeatureCollection',
+      features: plan.routes.map((route, i) => ({
+        type: 'Feature',
+        id: i,
+        geometry: { type: 'LineString', coordinates: route.geometry },
+        properties: { rid: route.id, rank: route.rank, rec: route.recommended },
+      })),
+    },
+    solo: {
+      type: 'FeatureCollection',
+      features: plan.routes.map((route, i) => ({
+        type: 'Feature',
+        id: i,
+        geometry: { type: 'MultiLineString', coordinates: layout.solo[i] },
+        properties: { rid: route.id },
+      })),
+    },
+    plates: {
+      type: 'FeatureCollection',
+      features: layout.plates.map(plate => ({
+        type: 'Feature',
+        id: plate.route,
+        geometry: { type: 'Point', coordinates: plate.position },
+        properties: { rid: plan.routes[plate.route].id, rec: plan.routes[plate.route].recommended && !plan.routes[plate.route].summary.unsafe, side: plate.side },
+      })),
+    },
+    checkpoints: {
+      type: 'FeatureCollection',
+      features: plan.routes.flatMap((route, r) =>
+        route.checkpoints.map((checkpoint, i) => ({
+          type: 'Feature' as const,
+          id: checkpointKey(r, i),
+          geometry: { type: 'Point' as const, coordinates: [checkpoint.lon, checkpoint.lat] },
+          properties: { lvl: checkpoint.level ?? UNKNOWN_LEVEL, rec: route.recommended },
+        })),
+      ),
+    },
+    ends: {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', geometry: { type: 'Point', coordinates: first[0] }, properties: { name: plan.origin.name } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: first[first.length - 1] }, properties: { name: plan.destination.name } },
+      ],
+    },
+    dots: dotZoomRange(plan),
+    bounds: tripBounds(plan),
+  }
+}
+
+const ZOOM0_METRES_PER_PX = 78_271.517 // 512 px tiles: the equator's length / 512
+
+/** The zoom where checkpoints sit far enough apart for small dots (zA) and for full-size ones (zB),
+ * so dense checkpoints never merge into a solid line (see DOT_SIZE). */
+export function dotZoomRange(plan: TripPlan): DotZoomRange {
+  const latitudes = plan.routes.flatMap(route => route.checkpoints.map(checkpoint => checkpoint.lat))
+  const averageLat = latitudes.length ? latitudes.reduce((sum, lat) => sum + lat, 0) / latitudes.length : 0
+  const gapAtZoom0 = (plan.interval_miles * 1609.344) / (ZOOM0_METRES_PER_PX * Math.cos((averageLat * Math.PI) / 180))
+  const zA = Math.min(20, Math.max(0, Math.log2(DOT_SIZE.small / (DOT_GAP_SHARE * gapAtZoom0))))
+  return { zA, zB: zA + Math.log2(DOT_SIZE.full / DOT_SIZE.small) }
+}
+
+/** [[west, south], [east, north]] around every route. */
+export function tripBounds(plan: TripPlan): [[number, number], [number, number]] {
+  let west = Infinity
+  let south = Infinity
+  let east = -Infinity
+  let north = -Infinity
+  for (const route of plan.routes) {
+    for (const [lon, lat] of route.geometry) {
+      west = Math.min(west, lon)
+      east = Math.max(east, lon)
+      south = Math.min(south, lat)
+      north = Math.max(north, lat)
+    }
+  }
+  return [
+    [west, south],
+    [east, north],
+  ]
+}
