@@ -58,3 +58,66 @@ describe('checkpoint popup', () => {
     expect(missingText(makeCheckpoint())).toBeNull()
   })
 
+  it('shows the values, levels and the deciding factor', () => {
+    const severe = makeRoute('A', { rank: 2, levels: [0] })
+    severe.checkpoints[0] = makeCheckpoint({ wind_mph: 38.4, gust_mph: 51.2, wind_level: 3, level: 3, load_rule_applied: true, rain_in_hr: 0.02 })
+    const text = buildCheckpointPopup(severe, 0).textContent
+    expect(text).toContain('Route A, start (mile 0.0)')
+    expect(text).toContain('Severe')
+    expect(text).toContain('38.4 mph')
+    expect(text).toContain('not rated')
+    expect(text).toContain('0.02 in/hr')
+    const decides = [...buildCheckpointPopup(severe, 0).querySelectorAll('.cp-decides th')].map(th => th.textContent)
+    expect(decides).toEqual(['Wind'])
+  })
+
+  it('has its own close button', () => {
+    let closed = 0
+    const popup = buildCheckpointPopup(b, 1, () => closed++)
+    const button = popup.querySelector<HTMLButtonElement>('.cp-close')!
+    expect(button.getAttribute('aria-label')).toBe('Close checkpoint details')
+    button.click()
+    expect(closed).toBe(1)
+    expect(popup.className).toBe('cp cp-level-3') // the accent bar takes the level's colour
+  })
+
+  it('lists several checkpoints in the order given, each with its own details, under one close button', () => {
+    const a = makeRoute('A', { rank: 1, levels: [0, 1] })
+    const c = makeRoute('C', { rank: 2, levels: [2, 4] })
+    let closed = 0
+    const card = buildCheckpointCard(
+      [
+        { route: c, index: 1 },
+        { route: a, index: 1 },
+      ],
+      () => closed++,
+    )
+    const sections = [...card.children]
+    expect(sections.map(section => section.querySelector('.cp-title')?.textContent)).toEqual([
+      'Route C, destination (mile 25.0)',
+      'Route A, destination (mile 25.0)',
+    ])
+    expect(card.getAttribute('role')).toBe('list') // so screen readers say how many there are
+    expect(sections.map(section => section.getAttribute('role'))).toEqual(['listitem', 'listitem'])
+    sections.forEach(section => section.removeAttribute('role'))
+    expect(sections[0].outerHTML).toBe(buildCheckpointPopup(c, 1, () => {}).outerHTML)
+    expect(sections[1].outerHTML).toBe(buildCheckpointPopup(a, 1).outerHTML) // the same, without a close button
+    const buttons = card.querySelectorAll<HTMLButtonElement>('.cp-close')
+    expect(buttons).toHaveLength(1)
+    buttons[0].click()
+    expect(closed).toBe(1)
+  })
+
+  it('gives a single checkpoint the card it has always had', () => {
+    const card = buildCheckpointCard([{ route: b, index: 1 }], () => {})
+    expect(card.outerHTML).toBe(buildCheckpointPopup(b, 1, () => {}).outerHTML)
+    expect(card.getAttribute('role')).toBeNull()
+  })
+
+  it('never parses API text as HTML', () => {
+    const odd = makeRoute('<b>X</b>', { rank: 1, levels: [0] })
+    const popup = buildCheckpointPopup(odd, 0)
+    expect(popup.querySelector('b')).toBeNull()
+    expect(popup.textContent).toContain('Route <b>X</b>')
+  })
+})
