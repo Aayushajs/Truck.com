@@ -280,3 +280,47 @@ These are the measurements on 25 December 2026;
 | Dallas to Denver, server time | 517 ms | 324 ms (-37 %) |
 | Miami to Seattle, server time | 1,574 ms | 962 ms (-39 %) |
 
+- **Same behaviour.** 133,848 random inputs, 448 of them whole trips, give the same result in the original
+  and the current code. 5,000 of the tests check answers recorded from the original.
+- **Rules that hold for any input.** About 85,000 generated cases of the property tests, no failures.
+- **New code.** Of 222 function and class names, the 6 shared with the original are ones Django, its REST
+  framework or Python look up. Of 1,930 lines, 36 are the same, mostly such code and messages to drivers.
+
+Server time is what the server itself does for one plan, with TomTom and Open-Meteo faked. A real
+request also waits for TomTom, which takes seconds and has not changed.
+
+The frontend also started from the same original project and was redesigned on top of it, with its
+folders, files and functions renamed. About 3,400 of its 9,077 lines are still the same as the original's.
+
+## Project structure
+
+```text
+backend/
+  server/          settings and root URLs
+  weather_routing/
+    risk/          risk rules, miles by level, ranking
+    planning/      checkpoints and ETAs, the heatmap, putting a plan together
+    routing/       the search for extra routes, comparing routes
+    weather/       forecast hours
+    places/        city suggestions
+    geography/     distances and lines
+    integrations/  TomTom and Open-Meteo
+    web/           the page and the two API endpoints
+  tests/
+  verification/    comparison with the original backend, and a benchmark
+frontend/src/
+  services/        requests to the API, place search, location and weather warnings
+  ui/              form, recommendation, route strips, tables, forecast slider, the highway scene
+  mapview/         the MapLibre map: layers, heat cells, the 3D view, trucks, checkpoint cards
+  core/            the planner's state, formatting, time zones, form checks, the "why" sentence
+  styles/          one stylesheet per part of the page; colours and sizes in tokens.css
+  testing/         sample plans and the test setup
+```
+
+## Hosting
+
+Vercel, as one Django app: Django serves the page and the API, and Vercel's CDN serves the built
+JavaScript and CSS. `vercel.json` sets Vercel's Django preset and builds the frontend before Django's
+static files are collected; `TOMTOM_API_KEY` and `DJANGO_SECRET_KEY` are set in the project's
+environment variables. (26)
+
