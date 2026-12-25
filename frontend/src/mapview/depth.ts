@@ -109,3 +109,58 @@ const TRUCK: Block[] = [
 ]
 const SAME_PLACE_PX = 26 // trucks closer than this would stand in each other: only the first is drawn
 
+export type BodyProps = { part: SolidPart; base: number; top: number } | { part: 'letter'; rid: string } // base and top in metres
+
+/** Each route's truck at `time` as solid boxes turned to the road, the size of the flat map's truck at
+ * `zoom`, and its letter. Where trucks meet, as at the start, only one is drawn: the `first` route's, or
+ * else the best ranked. `scale` makes the models larger or smaller. */
+export function truckBodies(tracks: TruckPath[], time: number, zoom: number, first: string | null, scale = 1): FeatureCollection<Polygon | GeoPoint, BodyProps> {
+  const taken: LonLat[] = []
+  const order = tracks
+    .map((track, r) => ({ track, r }))
+    .filter(({ track }) => track.line.points.length > 0)
+    .sort((a, b) => Number(b.track.id === first) - Number(a.track.id === first) || a.track.rank - b.track.rank)
+  return {
+    type: 'FeatureCollection',
+    features: order.flatMap(({ track, r }): Feature<Polygon | GeoPoint, BodyProps>[] => {
+      const { at, bearing } = truckWhere(track, time)
+      const metres = metresPerPixel(at[1], zoom) * scale
+      if (taken.some(other => metresBetween(at, other) < SAME_PLACE_PX * metres)) return []
+      taken.push(at)
+      const boxes = TRUCK.map(([part, back, front, half, base, top, halfFront = half]): Feature<Polygon, BodyProps> => ({
+        type: 'Feature',
+        id: r,
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [back, -half],
+              [front, -halfFront],
+              [front, halfFront],
+              [back, half],
+              [back, -half],
+            ].map(([along, across]) => moveBy(at, bearing, along * metres, across * metres)),
+          ],
+        },
+        properties: { part, base: base * metres, top: top * metres },
+      }))
+      return [...boxes, { type: 'Feature', id: r, geometry: { type: 'Point', coordinates: at }, properties: { part: 'letter', rid: track.id } }]
+    }),
+  }
+}
+
+export function metresPerPixel(latitude: number, zoom: number): number {
+  return (EARTH_AROUND_M * Math.cos(latitude * DEG_TO_RAD)) / (TILE_PX * 2 ** zoom)
+}
+
+function metresBetween([lon1, lat1]: LonLat, [lon2, lat2]: LonLat): number {
+  return METERS_PER_DEGREE * Math.hypot((lon2 - lon1) * Math.cos(lat1 * DEG_TO_RAD), lat2 - lat1)
+}
+
+/** The point `along` metres ahead and `across` metres to the right of `at`, facing `bearing`. */
+function moveBy([lon, lat]: LonLat, bearing: number, along: number, across: number): LonLat {
+  const angle = bearing * DEG_TO_RAD
+  const east = along * Math.sin(angle) + across * Math.cos(angle)
+  const north = along * Math.cos(angle) - across * Math.sin(angle)
+  return [lon + east / (METERS_PER_DEGREE * Math.cos(lat * DEG_TO_RAD)), lat + north / METERS_PER_DEGREE]
+}
