@@ -371,3 +371,18 @@ def whole_plans(rng: random.Random) -> None:
     assert cumulative_distances_m(main)
 
 
+# Cases at scale 1, chosen so each process takes well under a minute.
+COMPARISONS: dict[Comparison, int] = {
+    weather_risk: 60_000,
+    forecast_hours: 20_000,
+    city_names: 30_000,
+    recommendation: 15_000,
+    lines: 3_000,
+    route_comparison: 1_500,
+    checkpoints: 3_000,
+    heatmaps: 900,
+    whole_plans: 450,
+}
+PROCESSES_PER_COMPARISON: dict[Comparison, int] = {whole_plans: 4, route_comparison: 2, heatmaps: 2}
+
+
