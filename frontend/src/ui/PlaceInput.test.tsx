@@ -23,3 +23,10 @@ const type = (text: string) => fireEvent.change(field(), { target: { value: text
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const options = () => screen.queryAllByRole('option').map(option => option.textContent)
 
+/** Presses a key in the field; true if the field kept the key's default action (Enter sends the form). */
+function press(key: string): boolean {
+  const event = createEvent.keyDown(field(), { key })
+  fireEvent(field(), event)
+  return !event.defaultPrevented
+}
+
