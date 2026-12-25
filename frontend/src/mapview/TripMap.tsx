@@ -815,3 +815,8 @@ interface CardStop {
   index: number
 }
 
+function ranksHigher(a: number[], b: number[]): boolean {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i]
+  return false
+}
+
