@@ -243,3 +243,49 @@
   --cp-accent: var(--risk-2);
 }
 
+.cp-level-3 {
+  --cp-accent: var(--risk-3);
+}
+
+.cp-level-4 {
+  --cp-accent: var(--risk-4);
+}
+
+/* Set, not left to the fallback, so a No data section in a list doesn't take the card's first colour. */
+.cp-level-none {
+  --cp-accent: var(--risk-none);
+}
+
+.cp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px 0 14px;
+}
+
+.plate-mini {
+  width: 26px;
+  height: 26px;
+  font-size: 16px;
+}
+
+.cp-title {
+  flex: 1;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.cp-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
