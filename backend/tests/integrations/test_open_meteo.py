@@ -111,3 +111,62 @@ def test_days_past_the_forecast_horizon_are_not_requested():
     assert beyond[POINTS[0]].stamped(horizon + timedelta(days=1)) is None
 
 
+@responses.activate
+def test_missing_values_stay_missing():
+    answer_open_meteo(lambda t: (None, None, 0.0, None, 0.0))
+    weather = provider().hourly_forecasts(POINTS[:1], START, START)[POINTS[0]].stamped(START)
+    assert weather is not None
+    assert (weather.sustained_wind_mph, weather.peak_gust_mph, weather.rain_rate_in_hr, weather.snow_rate_in_hr) == (
+        None,
+        None,
+        None,
+        0.0,
+    )
+
+
+@responses.activate
+def test_unexpected_units_are_refused():
+    body = open_meteo_json([int(START.timestamp())])
+    body["hourly_units"]["wind_speed_10m"] = "km/h"
+    responses.post(FORECAST_ENDPOINT, json=body)
+    with pytest.raises(ProviderError):
+        provider().hourly_forecasts(POINTS[:1], START, START)
+
+
+MINUTELY = "Minutely API request limit exceeded. Please try again in one minute."
+HOURLY = "Hourly API request limit exceeded. Please try again in the next hour."
+DAILY = "Daily API request limit exceeded. Please try again tomorrow."
+
+
+@pytest.mark.parametrize(
+    ("reason", "current_time", "retry_after", "phrase", "waited"),
+    [
+        # Each wait runs 2 s past the moment Open-Meteo resets its count. Only a limit that resets
+        # within 15 s is waited out (once) before the plan fails.
+        (MINUTELY, (18, 0, 20), 42, "in about 42 seconds.", []),
+        (MINUTELY, (18, 0, 50), 12, "in about 12 seconds.", [12]),
+        (MINUTELY, (18, 0, 45), 17, "in about 17 seconds.", [17]),  # resets in 15 s: still waited out
+        (MINUTELY, (18, 0, 44), 18, "in about 18 seconds.", []),  # resets in 16 s
+        (HOURLY, (18, 0, 20), 3600 - 20 + 2, "in about 60 minutes.", []),
+        (HOURLY, (18, 0, 0), 3602, "in about 61 minutes.", []),
+        (HOURLY, (18, 59, 0), 62, "in about 2 minutes.", []),
+        (HOURLY, (18, 59, 50), 12, "in about a minute.", []),  # waits only for the per-minute count
+        (DAILY, (18, 0, 20), 6 * 3600 - 20 + 2, "after midnight UTC.", []),
+        ("Too many concurrent requests", (18, 0, 20), 5, "in a few seconds.", [5]),
+        ("", (18, 0, 20), 42, "in about 42 seconds.", []),  # no reason given: treated as the per-minute limit
+    ],
+)
+@responses.activate
+def test_rate_limits_say_when_to_try_again(reason, current_time, retry_after, phrase, waited):
+    responses.post(FORECAST_ENDPOINT, json={"error": True, "reason": reason}, status=429)
+    waits: list[float] = []
+    with pytest.raises(ProviderBusy) as error:
+        provider(current_time=datetime(2026, 10, 24, *current_time, tzinfo=UTC), waits=waits).hourly_forecasts(
+            POINTS, START, END
+        )
+    assert error.value.retry_in_s == retry_after
+    assert error.value.message.endswith(phrase)
+    assert waits == waited
+    assert len(responses.calls) == 1 + len(waited)
+
+
