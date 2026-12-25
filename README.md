@@ -495,3 +495,49 @@ main ones.
 
 ### Routes
 
+12. **TomTom Routing API v1** (Calculate Route) with `travelMode=truck`, `vehicleCommercial=true`,
+    `departAt` and `maxAlternatives=2`, plus `vehicleMaxSpeed=109` for the 68 mph
+    speed limiter (see 6). TomTom's newer "Orbis" routing API has no truck mode, so the classic API
+    is used. No vehicle weight or dimensions are sent: the app knows the load, not the truck's total
+    weight, so TomTom's weight and size restrictions are not applied. A departure less than a
+    minute away, or in the past hour, is sent to TomTom as "now", because TomTom wants departure
+    times in the future.
+13. **Distinct routes.** Two routes count as the same unless less than 90 % of each one runs within
+    about 1 km of the other (measured between points every 500 m along each route). Checking both
+    directions also catches a route that is another route plus a detour. On sample trips, TomTom's
+    own alternatives shared under 50 % of their road.
+14. **Missing routes**. When
+    fewer than three distinct routes come back, the app asks TomTom for routes through points beside
+    the fastest route:
+    - **Placement:** at 50 %, 35 % and 65 % of its length, on both sides.
+    - **Distance from the route:** 15 % of its length, at least 25 km (or 30 % of the length on
+      short trips), at most 150 km.
+    - **Waypoint:** each point is a TomTom circle waypoint with a radius of a third of that
+      distance. The route only has to pass through the circle, so TomTom picks a sensible road
+      instead of forcing a detour to one spot.
+    - **Order and filtering:** points with the smallest straight-line detour are tried first.
+      Points closer than 0.8 times that distance to an existing route are skipped, because TomTom
+      would return the same route.
+    - **Rejected results:** routes that drive back over about 5 km or more of road they already
+      used (an out-and-back detour). A road within 250 m, such as the other carriageway of a
+      divided highway, counts as the same road. TomTom is also asked to avoid reusing roads on
+      these requests, and to avoid border crossings when both ends are in the same country.
+    - **Preference:** routes within 1.5 times the fastest travel time. A slower distinct route is
+      used only if nothing quicker turns up, with a warning saying how much slower it is.
+    - **Order of tries:** in parallel rounds of up to four requests (TomTom's free tier allows five
+      a second); a failed request only rules out that via point.
+15. **Time budget**. The extra-route search may run until 14 seconds after the request started, or
+    until 12 seconds after TomTom's first answer, whichever is later. Long trips need the second:
+    coast to coast, TomTom took 10 to 17 seconds to answer with its alternatives, and a via request
+    takes about 5 seconds, so the 12 seconds leave room for two rounds. A round of via requests
+    starts only if at least 3 seconds are left, and each request gets the time left minus one
+    second, which is kept for checking the routes it returns. If time runs out, or no distinct route
+    can be found, fewer than three routes are shown with a warning. TomTom gets 15 seconds for the
+    first request. If that times out, TomTom is asked once more without alternatives (6 seconds) and
+    the via search then gets its 12 seconds, so this rare case can take about 35 seconds. If
+    TomTom's per-second limit is hit, a request is repeated once after a second, if its time allows.
+    Measured plans: Chicago to Denver 5 s (on Vercel), Dallas to Denver 8 to 12 s, Los Angeles to New
+    York 23 s with its third route from a via point.
+
+### Heatmap
+
