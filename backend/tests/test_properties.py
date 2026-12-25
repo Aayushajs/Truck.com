@@ -49,3 +49,50 @@ def roads(draw) -> list[tuple[float, float]]:
     return road
 
 
+@given(wind, rain, snow, load, st.floats(0, 60), st.floats(0, 2), st.floats(0, 3), st.floats(0, 100_000))
+def test_worse_weather_or_a_heavier_load_never_lowers_the_risk(
+    wind, rain, snow, load, more_wind, more_rain, more_snow, more_load
+):
+    before = rate_weather(wind, rain, snow, load).level
+    after = rate_weather(wind + more_wind, rain + more_rain, snow + more_snow, load + more_load).level
+    assert before is not None and after is not None and after >= before
+
+
+@given(wind, rain, snow, load, st.tuples(st.booleans(), st.booleans(), st.booleans()))
+def test_a_missing_value_never_shows_as_a_lower_risk(wind, rain, snow, load, hidden):
+    full = rate_weather(wind, rain, snow, load).level
+    seen_wind, seen_rain, seen_snow = (None if hide else value for value, hide in zip((wind, rain, snow), hidden))
+    assert rate_weather(seen_wind, seen_rain, seen_snow, load).level in (full, None)
+
+
+@given(st.floats(0, 6_000_000), st.sampled_from([10, 25, 50]))
+def test_checkpoints_cover_the_whole_route_without_gaps(road_length_m, checkpoint_spacing_miles):
+    distances = checkpoint_offsets_m(road_length_m, checkpoint_spacing_miles)
+    assert distances[0] == 0 and distances[-1] == road_length_m
+    gaps = [b - a for a, b in zip(distances, distances[1:])]
+    assert all(0 < gap <= (checkpoint_spacing_miles + 0.06) * METERS_IN_MILE for gap in gaps)
+    assert math.isclose(sum(covered_road_m(distances)), road_length_m, rel_tol=1e-9, abs_tol=1e-6)
+
+
+@given(st.lists(st.tuples(levels, lengths_m), min_size=1, max_size=30))
+def test_an_average_risk_lies_between_the_levels_it_averages(stretches):
+    exposure = measure_exposure(stretches)
+    driven = [level for level, length in stretches if level is not None and length > 0]
+    if exposure.mean_risk is None:
+        assert sum(length for level, length in stretches if level is not None) == 0
+    else:
+        assert min(driven) - 0.005 <= exposure.mean_risk <= max(driven) + 0.005
+
+
+@given(
+    st.permutations("ABC"),
+    st.lists(st.lists(st.tuples(levels, lengths_m), min_size=1, max_size=5), min_size=3, max_size=3),
+)
+def test_the_recommendation_does_not_depend_on_the_order_of_the_routes(order, routes):
+    candidates = [
+        RouteCandidate(route_letter, measure_exposure(route), 3_600.0) for route_letter, route in zip("ABC", routes)
+    ]
+    shuffled = [candidates["ABC".index(route_letter)] for route_letter in order]
+    assert recommend_route(candidates) == recommend_route(shuffled)
+
+
