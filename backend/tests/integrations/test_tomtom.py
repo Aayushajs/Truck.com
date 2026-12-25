@@ -350,3 +350,62 @@ def test_suggestions_are_named_like_geocoded_places_without_repeats_and_at_most_
     ]
 
 
+@pytest.mark.parametrize(
+    ("typed_text", "expected"),
+    [
+        ("Denver, Colorado", ["Denver, CO"]),  # the state in full
+        ("Denver, Col", ["Denver, CO"]),
+        ("Toronto, Ontario", ["Toronto, ON, Canada"]),
+        ("Toronto, Canada", ["Toronto, ON, Canada"]),  # the country without the province
+        ("Toronto, ON", ["Toronto, ON, Canada"]),
+    ],
+)
+@responses.activate
+def test_suggestions_follow_the_state_or_province_written_in_full(typed_text, expected):
+    responses.get(
+        SEARCH_URL,
+        json=search_json(
+            ("Denver, CO", "US", "United States", "Colorado"), ("Toronto ON", "CA", "Canada", "Ontario"), "Denver, NC"
+        ),
+    )
+    assert names(suggest(typed_text)) == expected
+
+
+@responses.activate
+def test_each_suggestion_carries_its_other_spellings():
+    responses.get(
+        SEARCH_URL,
+        json=search_json(("Toronto ON", "CA", "Canada", "Ontario"), ("Toronto, OH", "US", "United States", "Ohio")),
+    )
+    cities = suggest("Toronto")
+    assert [(place.name, place.other_spellings) for place in cities] == [
+        ("Toronto, ON, Canada", ("Toronto, Ontario, Canada", "Toronto, Canada")),
+        ("Toronto, OH", ("Toronto, Ohio",)),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [(403, ProviderError), (429, ProviderBusy), (500, ProviderError), (504, ProviderTimeout)],
+)
+@responses.activate
+def test_suggestion_failures_are_mapped_and_never_retried(status, expected):
+    responses.get(SEARCH_URL, body="<h1>Developer Inactive</h1>", status=status, content_type="text/xml")
+    with pytest.raises(expected):
+        suggest("Denv")
+    assert len(responses.calls) == 1  # the user has typed on by the time a retry could answer
+
+
+@pytest.mark.parametrize("body", ["<html>not json</html>", '{"results": [null]}', "[]"])
+@responses.activate
+def test_an_unusable_suggestion_answer_is_a_provider_error(body):
+    responses.get(SEARCH_URL, body=body, content_type="application/json")
+    with pytest.raises(ProviderError, match="place search service returned an unusable answer"):
+        suggest("Denv")
+
+
+@responses.activate
+def test_a_slow_suggestion_answer_is_a_provider_timeout():
+    responses.get(SEARCH_URL, body=requests.Timeout("too slow"))
+    with pytest.raises(ProviderTimeout):
+        suggest("Denv")
