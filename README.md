@@ -324,3 +324,50 @@ JavaScript and CSS. `vercel.json` sets Vercel's Django preset and builds the fro
 static files are collected; `TOMTOM_API_KEY` and `DJANGO_SECRET_KEY` are set in the project's
 environment variables. (26)
 
+## API
+
+`POST /api/plan/` with a JSON body:
+
+| Field | Type | Notes |
+|---|---|---|
+| `origin`, `destination` | string | Places in the US, Canada or Mexico, 2 to 200 characters. |
+| `departure` | string | ISO 8601 with a time-zone offset, from one hour ago to 13 days ahead. |
+| `load_lb` | number | 0 to 200,000. |
+| `interval_miles` | 10, 25 or 50 | Optional, default 25. |
+
+The response (gzipped for clients that accept it) has:
+
+- `origin`, `destination`: what was typed (`query`), TomTom's name for the match (`name`, with the
+  country added for places outside the US), `country_code`, `lat` and `lon`.
+- `departure` (UTC), `load_lb`, `interval_miles`.
+- `routes`: for each route, `id` (A to C), `source` (`tomtom` or `via_point`), `distance_miles`,
+  `travel_time_s`, `arrival`, `geometry` (`[lon, lat]` points, simplified to within 15 m), `rank`,
+  `recommended`, `summary` (`miles_by_level`, `average_risk`, `unsafe`) and `checkpoints` (`mile`,
+  `lat`, `lon`, `eta`, `forecast_time`, `totals_time`, `wind_mph`, `gust_mph`, `rain_in_hr`,
+  `snow_in_hr`, `wind_level`, `rain_level`, `snow_level`, `load_rule_applied`, `level`,
+  `covered_miles`). `forecast_time` is the hour the wind is taken from, and `totals_time` ends the
+  hour whose rain, snow and gusts are used (assumption 7). Levels run from 0 (Low) to 4 (No Travel);
+  `null` means No data.
+- `recommendation`: `route_id` and `warnings`.
+- `warnings`: notes about the route search or forecast coverage.
+- `heatmap`: `cell_deg` (the cell size in degrees), `band_miles` (the band kept around the routes; 0
+  on the coarsest grids), `cells` (`[west, south, east, north]`), `hours` (the 49 UTC forecast hours
+  shown at slider positions 0 to 48), and `levels` (`[hour][cell]`, 0 to 4 or `null`).
+
+Every error comes back as `{"error": "..."}`, plus `fields` with a message per form field when a
+field is the problem:
+
+| Status | When |
+|---|---|
+| 400 | Invalid input, a body that isn't a JSON object, a place that can't be found, or no truck route between the places. |
+| 405, 415 | A method other than POST, or a body that isn't sent as JSON. |
+| 502 | TomTom or Open-Meteo failed, or answered with something unusable. |
+| 503 | A rate limit was hit, or the server is busy fetching forecasts for other plans; `retry_after_seconds` and a `Retry-After` header say when to try again. |
+| 504 | TomTom took too long. |
+| 500 | No TomTom key is configured, or an unexpected error. |
+
+`GET /api/places/?q=Denv` suggests cities for the From and To fields: `{"places": [{"name":
+"Denver, CO", "also": ["Denver, Colorado"]}, ...]}`, at most 5, best first. `name` is written like
+`name` above; `also` lists other ways to write it, and `q` is the start of one of them (assumption
+39). `q` must be 3 to 200 characters (else 400); TomTom failures come back as above (502, 503, 504).
+
