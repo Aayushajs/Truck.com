@@ -59,3 +59,59 @@ def test_then_fewest_severe_miles():
     assert ids(order_by_preference([a, b])) == ["B", "A"]
 
 
+def test_then_fewest_high_miles():
+    a = route("A", [(LOW, 100), (HIGH, 40)])
+    b = route("B", [(MODERATE, 10), (HIGH, 20), (SEVERE, 0)])
+    assert ids(order_by_preference([a, b])) == ["B", "A"]
+
+
+def test_then_lowest_average_risk():
+    a = route("A", [(LOW, 50), (MODERATE, 50)], hours=9)
+    b = route("B", [(LOW, 80), (MODERATE, 20)], hours=12)
+    assert ids(order_by_preference([a, b])) == ["B", "A"]
+
+
+def test_then_shortest_travel_time():
+    a = route("A", [(LOW, 100)], hours=12.5)
+    b = route("B", [(LOW, 100)], hours=11.0)
+    assert ids(order_by_preference([a, b])) == ["B", "A"]
+
+
+def test_severe_miles_that_show_the_same_on_the_cards_tie():
+    # 12.34 and 12.26 Severe miles both show as 12.3, so High miles decide.
+    a = route("A", [(LOW, 100), (SEVERE, 12.26), (HIGH, 5)])
+    b = route("B", [(LOW, 100), (SEVERE, 12.34), (HIGH, 1)])
+    assert (a.exposure.severe_miles, b.exposure.severe_miles) == (12.3, 12.3)
+    assert ids(order_by_preference([a, b])) == ["B", "A"]
+
+
+def test_averages_that_show_the_same_on_the_cards_tie():
+    # 0.496 and 0.504 both show as 0.50, so travel time decides.
+    a = route("A", [(LOW, 50.4), (MODERATE, 49.6)], hours=12)
+    b = route("B", [(LOW, 49.6), (MODERATE, 50.4)], hours=11)
+    assert a.exposure.mean_risk == b.exposure.mean_risk == 0.5
+    assert ids(order_by_preference([a, b])) == ["B", "A"]
+
+
+def test_a_short_stretch_of_severe_or_high_still_counts():
+    # 0.03 miles shows as 0.1, so the clean route wins even though it is slower.
+    clean = route("A", [(LOW, 100.03)], hours=11)
+    severe = route("B", [(LOW, 100), (SEVERE, 0.03)], hours=10)
+    high = route("C", [(LOW, 100), (HIGH, 0.03)], hours=10)
+    assert severe.exposure.severe_miles == 0.1 and high.exposure.high_miles == 0.1
+    assert ids(order_by_preference([severe, high, clean])) == ["A", "C", "B"]
+
+
+def test_travel_time_is_compared_to_the_second():
+    a = route("A", [(LOW, 100)], hours=36000.4 / 3600)
+    b = route("B", [(LOW, 100)], hours=36000.2 / 3600)
+    assert ids(order_by_preference([b, a])) == ["A", "B"]  # both 36,000 s, so the route letter decides
+
+
+def test_a_route_without_any_forecast_ranks_after_routes_with_data():
+    unknown = route("A", [(None, 200)], hours=4)
+    with_high = route("B", [(LOW, 199), (HIGH, 1)], hours=5)
+    unsafe = route("C", [(LOW, 100), (NO_TRAVEL, 10)], hours=5)
+    assert ids(order_by_preference([unknown, with_high, unsafe])) == ["B", "C", "A"]
+
+
