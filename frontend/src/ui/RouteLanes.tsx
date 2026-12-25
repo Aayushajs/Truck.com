@@ -90,3 +90,53 @@ export function RouteLanes({ plan, spotlight, pinned, hour, requests, onPoint, o
   )
 }
 
+/** The plate, the route's standing, its times, and the risk it meets in words. */
+function LaneHead({ route, recommended, routesWithData }: { route: RouteOption; recommended: boolean; routesWithData: number }) {
+  const { average_risk: average, unsafe } = route.summary
+  const standing = !recommended
+    ? null
+    : unsafe
+      ? routesWithData >= 2 && 'Least bad'
+      : average !== null && 'Recommended' // with no data, the sign says "Fastest route"
+  return (
+    <>
+      <RouteBadge letter={route.id} recommended={recommended && !unsafe} />
+      <span className="lane-main">
+        <span className="visually-hidden">Route {route.id}. </span>
+        Arrives {showDayTime(route.arrival)}
+        <span className="visually-hidden">, </span>
+      </span>
+      <span className="lane-drive">
+        {showDuration(route.travel_time_s)}
+        <span className="visually-hidden">, </span>
+      </span>
+      <span className="lane-risk">
+        {standing && (
+          <span className={`standing${unsafe ? ' standing-least' : ''}`}>
+            {standing}
+            <span className="visually-hidden">, </span>
+          </span>
+        )}
+        {unsafe && (
+          <span className="standing standing-unsafe">
+            Unsafe<span className="visually-hidden">, </span>
+          </span>
+        )}
+        <RiskMiles route={route} />
+      </span>
+      <span className="lane-distance">
+        <span className="visually-hidden">, </span>
+        {showMiles(route.distance_miles)}
+      </span>
+    </>
+  )
+}
+
+const HAZARDS = [
+  { key: 'no_travel', name: LEVEL_LABELS[4], level: 4 },
+  { key: 'severe', name: LEVEL_LABELS[3], level: 3 },
+  { key: 'high', name: LEVEL_LABELS[2], level: 2 },
+  { key: 'moderate', name: LEVEL_LABELS[1], level: 1 },
+  { key: 'no_data', name: NO_FORECAST, level: null },
+] as const satisfies readonly { key: string; name: string; level: RiskLevel }[]
+
