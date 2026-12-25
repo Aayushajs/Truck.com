@@ -650,3 +650,98 @@ describe('base map problems', () => {
   })
 })
 
+describe('trucks', () => {
+  /** Route A leaves at 14:00 UTC (the slider's +0 h), reaches mile 400 at 20:00 and arrives at 03:00. */
+  function driving(): TripPlan {
+    const a = makeRoute('A', { rank: 1 })
+    a.checkpoints = [
+      makeCheckpoint({ mile: 0, eta: '2026-10-25T14:00:00Z' }),
+      makeCheckpoint({ mile: 400, eta: '2026-10-25T20:00:00Z' }),
+      makeCheckpoint({ mile: 812.6, eta: '2026-10-26T03:00:00Z' }),
+    ]
+    return makePlan([a, makeRoute('B', { rank: 2, average: 0.1 })], { heatmap: makeGrid() })
+  }
+  const firstTruck = (map: MockMap) => (map.data.get('trucks')?.features[0]?.geometry as GeoJSON.Point | undefined)?.coordinates
+  const afterFrame = () => act(() => new Promise(resolve => requestAnimationFrame(resolve)))
+
+  it('start at the start, follow the slider along each route, and park at the end', async () => {
+    withViewport({ reducedMotion: true }) // straight to each hour
+    const hour = makeHourSignal()
+    const plan = driving()
+    const line = plan.routes[0].geometry // heads west and north
+    const map = await mountMap({ plan, hour })
+    load(map)
+    expect(firstTruck(map)).toEqual(line[0])
+    act(() => hour.set(6)) // 20:00 UTC: mile 400 of 812.6
+    await afterFrame()
+    const [lon, lat] = firstTruck(map)!
+    expect(lon).toBeLessThan(line[0][0])
+    expect(lon).toBeGreaterThan(line[2][0])
+    expect(lat).toBeGreaterThan(line[0][1])
+    act(() => hour.set(48)) // long after arrival
+    await afterFrame()
+    expect(firstTruck(map)).toEqual(line[2])
+  })
+
+  it('drive along the route to the slider’s new hour instead of jumping there', async () => {
+    const hour = makeHourSignal()
+    const plan = driving()
+    const map = await mountMap({ plan, hour })
+    load(map)
+    const start = firstTruck(map)!
+    const target = truckWhere(truckPath(plan.routes[0]), Date.parse(plan.heatmap.hours[6])).at
+    act(() => hour.set(6))
+    await afterFrame() // the slider's hour is applied
+    await afterFrame() // the first step of the drive
+    const [lon] = firstTruck(map)!
+    expect(lon).toBeLessThan(start[0]) // under way, west along the route
+    expect(lon).toBeGreaterThan(target[0]) // but not there yet
+    for (let frame = 0; frame < 120 && firstTruck(map)?.[0] !== target[0]; frame++) await afterFrame()
+    expect(firstTruck(map)).toEqual(target)
+  })
+
+  it('start a new plan’s trucks in place, even when it arrives mid-drive', async () => {
+    const hour = makeHourSignal()
+    const props = {
+      spotlight: null,
+      stacked: false,
+      hour,
+      padding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    }
+    const view = render(<TripMap plan={driving()} {...props} />)
+    const maps = ((await import('maplibre-gl')) as unknown as { __maps: MockMap[] }).__maps
+    const map = maps[maps.length - 1]
+    load(map)
+    act(() => hour.set(6))
+    await afterFrame()
+    await afterFrame() // the first plan's trucks are under way
+    const next = driving()
+    next.routes[0].geometry = [
+      [-90, 30],
+      [-91, 31],
+      [-92, 32],
+    ]
+    view.rerender(<TripMap plan={next} {...props} />)
+    const there = truckWhere(truckPath(next.routes[0]), Date.parse(next.heatmap.hours[6])).at
+    expect(firstTruck(map)).toEqual(there) // at once, not driving in from the old plan
+    await afterFrame()
+    await afterFrame()
+    expect(firstTruck(map)).toEqual(there) // and the old drive doesn't move it
+  })
+
+  it('go with the slider, so a plan without squares has none', async () => {
+    const map = await mountMap({ plan: makePlan(driving().routes, { heatmap: makeGrid(0) }) })
+    load(map)
+    expect(map.data.get('trucks')?.features).toEqual([])
+  })
+
+  it('are lit and dimmed with their routes', async () => {
+    const map = await mountMap({ plan: driving(), spotlight: 'B' })
+    load(map)
+    expect(map.states.filter(s => s.source === 'trucks')).toEqual([
+      { source: 'trucks', id: 0, state: { spot: false, dim: true } },
+      { source: 'trucks', id: 1, state: { spot: true, dim: false } },
+    ])
+  })
+})
+
