@@ -44,3 +44,52 @@ def reading(rng: random.Random, edges: tuple[float, ...]) -> float | None:
     return rng.uniform(0, edges[-1] * 1.5)
 
 
+def conditions(rng: random.Random) -> tuple:
+    return (
+        reading(rng, (25, 34.6, 35, 45, 55)),
+        reading(rng, (30, 60)),
+        reading(rng, (0.10, 0.25, 0.50, 1.00)),
+        reading(rng, (0.5, 1.0, 2.0, 3.0)),
+    )
+
+
+def load_lb(rng: random.Random) -> float:
+    return rng.choice([0, 30_000, 30_001, 40_000, 40_001, rng.uniform(0, 200_000)])
+
+
+def road(rng: random.Random, max_km: float = 800, max_points: int = 300) -> list[tuple[float, float]]:
+    """A wandering road, sometimes with repeated points, a spur driven out and back, or a loop."""
+    lat, lon = rng.uniform(18, 60), rng.uniform(-125, -65)
+    count = rng.randint(2, max_points)
+    step = rng.uniform(1, max_km) / 111 / count
+    heading, points = rng.uniform(0, 2 * math.pi), [(lat, lon)]
+    for _ in range(count - 1):
+        heading += rng.gauss(0, 0.15)
+        if rng.random() > 0.03:
+            lat, lon = lat + step * math.sin(heading), lon + step * math.cos(heading)
+        points.append((lat, lon))
+    if rng.random() < 0.3:
+        at = rng.randrange(len(points))
+        spur = points[max(0, at - rng.randint(1, 60)) : at]
+        points[at:at] = [*reversed(spur), *spur]
+    return points
+
+
+def variant(rng: random.Random, points: list) -> list:
+    """Another road between the same ends that leaves the first one for a while."""
+    a, b = sorted(rng.sample(range(len(points) + 1), 2))
+    side = rng.choice([0.002, 0.008, 0.012, 0.1, 0.6]) * rng.choice([-1, 1])
+    return [(p[0] + side, p[1]) if a <= i < b else p for i, p in enumerate(points)]
+
+
+def timings(rng: random.Random, points: list, distances: list[float]) -> list[tuple[int, float, float]]:
+    """Progress entries at some points, with stated distances a little off the measured ones."""
+    inner = sorted(rng.sample(range(1, len(points) - 1), rng.randint(0, min(8, len(points) - 2)))) if len(points) > 2 else []
+    entries, last, stated, elapsed = [(0, 0.0, 0.0)], 0, 0.0, 0.0
+    for i in [*inner, len(points) - 1]:
+        gap = distances[i] - distances[last]
+        stated, elapsed, last = stated + gap * rng.uniform(0.98, 1.04), elapsed + gap / rng.uniform(12, 30), i
+        entries.append((i, stated, elapsed))
+    return entries
+
+
