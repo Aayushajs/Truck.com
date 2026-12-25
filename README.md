@@ -472,3 +472,26 @@ main ones.
 8. **Forecast locations.** Checkpoint locations are snapped to a 0.02° grid (about 2 km) before the
    forecast is requested, so nearby checkpoints share one forecast.
 
+### Ranking and recommendation
+
+9. **Average risk** is mile-weighted, with Low = 0, Moderate = 1, High = 2, Severe = 3 and No
+   Travel = 4. Miles with no data are left out of the average and reported separately.
+10. **Order**: fewest No Travel miles, then the requirements' order: fewest Severe
+    miles, fewest High miles, lowest average risk, shortest travel time. Values are compared as the
+    route cards show them: miles to 0.1 and average risk to 0.01. Any non-zero mileage shows as at least
+    0.1 mile, so a short stretch of bad weather is never hidden. Travel time is compared to the second.
+    If everything else is equal, the route letter decides, so the order never depends on input order.
+    This is how the requirements' "balancing weather risk and travel time" is read: their list puts
+    travel time last, so it breaks ties and no trade-off is invented on top. A route can then win over
+    one that is hours faster on an average risk 0.01 lower; when risk decided between the top two
+    routes, the sentence under the recommendation names the fastest route and how much faster it is
+    (27), so the driver sees the cost.
+11. **Unsafe routes and missing forecasts**. A route with any
+    No Travel miles is marked unsafe. If every route is unsafe, the least bad one is still
+    recommended, with a clear warning. Miles without forecast data count toward no risk level and
+    are left out of the average (they are not guessed), so a route with many of them can rank higher
+    than its true risk would put it. If the recommended route has such miles, a warning says how
+    many, because their risk is unknown. A route with no forecast data at all ranks last.
+
+### Routes
+
