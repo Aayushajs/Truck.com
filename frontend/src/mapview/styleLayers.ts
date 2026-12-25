@@ -507,3 +507,37 @@ const LEVEL_SCALE: ExpressionSpecification = [
   LEVEL_SCALE_PX.noData,
 ]
 
+/** A dot's radius by zoom and level, plus `extra` px (for the ring around a selected dot). Below zA dots
+ *  keep their small size, except Low ones: they go on shrinking with the gaps for one more zoom level, or
+ *  zoomed out they would merge into a pale band hiding which route is the recommended one. */
+function dotSize({ zA, zB }: DotZoomRange, extra: number): ExpressionSpecification {
+  const at = (px: number | ExpressionSpecification): ExpressionSpecification => ['+', ['*', px, LEVEL_SCALE], extra]
+  const lowIsSmaller: ExpressionSpecification = ['match', LEVEL_PROP, 0, DOT_SIZE.small / 2, DOT_SIZE.small]
+  return [
+    'interpolate', ['exponential', 2], ['zoom'],
+    zA - 1, at(lowIsSmaller),
+    zA, at(DOT_SIZE.small),
+    zB, at(DOT_SIZE.full),
+    zB + 4, at(DOT_SIZE.close),
+  ]
+}
+
+function ringSize(zooms: DotZoomRange): ExpressionSpecification {
+  return dotSize(zooms, 4)
+}
+
+export function unknownMarkSize({ zB }: DotZoomRange): ExpressionSpecification {
+  return byZoom(zB, 8, zB + 4, 10)
+}
+
+/** Resize the dots for a new plan's checkpoint spacing. */
+export function setDotZooms(map: MapLibreMap, zooms: DotZoomRange): void {
+  const paint = dotStyle(zooms)
+  for (const layer of [LAYER_IDS.checkpoints, LAYER_IDS.checkpointsSpot]) {
+    map.setPaintProperty(layer, 'circle-radius', paint['circle-radius'])
+    map.setPaintProperty(layer, 'circle-stroke-width', paint['circle-stroke-width'])
+  }
+  map.setPaintProperty(LAYER_IDS.selected, 'circle-radius', ringSize(zooms))
+  map.setLayerZoomRange(LAYER_IDS.noDataMark, zooms.zB, 24)
+  map.setLayoutProperty(LAYER_IDS.noDataMark, 'text-size', unknownMarkSize(zooms))
+}
