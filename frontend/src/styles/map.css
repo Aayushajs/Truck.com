@@ -337,3 +337,53 @@
   border-bottom: 1px solid var(--line);
 }
 
+.cp-times dt {
+  color: var(--ink-3);
+}
+
+.cp-times dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-factors {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+}
+
+.cp-factors th {
+  padding: 2px 8px 2px 0;
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.cp-factors td {
+  padding: 2px 0;
+}
+
+.cp-value {
+  padding-right: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cp-decides th,
+.cp-decides td {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cp-rule td {
+  padding-bottom: 4px;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.cp-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
