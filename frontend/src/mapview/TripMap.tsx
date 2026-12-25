@@ -50,3 +50,14 @@ export interface Insets {
   right: number
 }
 
+interface Props {
+  plan: TripPlan | null
+  spotlight: string | null // a route letter pointed at or pinned on the board; null shows the default
+  stacked: boolean // the phone layout: the page scrolls, so the map needs two fingers to move
+  hour: HourSignal // the heatmap slider's hour, applied to the heat cells as it moves
+  requests?: CheckpointRequests // checkpoints to open, asked for outside the map (the strips and the table)
+  riding?: boolean // the camera follows the lit route's truck
+  onRide?: (riding: boolean) => void // the user took the camera back, or the view ends the ride
+  padding: () => Insets // room to leave around fitted routes
+}
+
