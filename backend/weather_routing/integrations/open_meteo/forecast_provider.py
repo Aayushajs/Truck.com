@@ -27,3 +27,90 @@ FORECAST_LIFETIME_S = 3600
 FETCH_TURN_WAIT_S = 10.0  # how long a trip waits for another trip's fetch before giving up
 
 
+class OpenMeteoForecastProvider:
+    """Create one per process and share it: its lock lets one trip fetch at a time. Concurrent trips for
+    the same area then share the result instead of each spending the rate limit on it, and Open-Meteo
+    serves one request per IP address at a time. Trips whose forecasts are all cached never wait."""
+
+    def __init__(
+        self,
+        api: OpenMeteoForecastApi | None = None,
+        current_time: Callable[[], datetime] = lambda: datetime.now(UTC),
+        pause: Callable[[float], object] = time.sleep,
+        fetch_turn_wait_s: float = FETCH_TURN_WAIT_S,
+    ) -> None:
+        self._api = api or OpenMeteoForecastApi()
+        self._read_time = current_time
+        self._pause = pause
+        self._fetch_turn = threading.Lock()
+        self._fetch_turn_wait_s = fetch_turn_wait_s
+
+    def last_forecast_hour(self, current_time: datetime) -> datetime:
+        """23:00 UTC of the last forecast day."""
+        final_day = _last_forecast_day(current_time)
+        return datetime(final_day.year, final_day.month, final_day.day, 23, tzinfo=UTC)
+
+    def hourly_forecasts(
+        self, forecast_spots: Iterable[GeoPoint], first_hour: datetime, last_hour: datetime
+    ) -> dict[GeoPoint, HourlyForecast]:
+        forecast_spots = list(dict.fromkeys(forecast_spots))
+        utc_days = self._forecast_days(first_hour, last_hour)
+        if not utc_days:
+            return {forecast_spot: HourlyForecast({}) for forecast_spot in forecast_spots}
+        cached = _read_cache(forecast_spots, utc_days)
+        uncached = _missing(forecast_spots, utc_days, cached)
+        if uncached:
+            cached |= self._fetch_in_turn(uncached, utc_days)
+        return {
+            forecast_spot: _joined([cached[_cache_key(forecast_spot, utc_day)] for utc_day in utc_days])
+            for forecast_spot in forecast_spots
+        }
+
+    def _forecast_days(self, first_hour: datetime, last_hour: datetime) -> list[date]:
+        """UTC days from the first to the last hour, cut to the days Open-Meteo forecasts."""
+        current_time = self._read_time()
+        yesterday = current_time.astimezone(UTC).date() - timedelta(days=1)
+        first_day = max(first_hour.astimezone(UTC).date(), yesterday)
+        last_available_day = min(last_hour.astimezone(UTC).date(), _last_forecast_day(current_time))
+        return [
+            first_day + timedelta(days=day_number) for day_number in range((last_available_day - first_day).days + 1)
+        ]
+
+    def _fetch_in_turn(
+        self, forecast_spots: Sequence[GeoPoint], utc_days: Sequence[date]
+    ) -> dict[str, ForecastDayColumns]:
+        """Forecasts for locations that were not cached, fetched one trip at a time. Locations another
+        trip fetched while this one waited come from the cache."""
+        if not self._fetch_turn.acquire(timeout=self._fetch_turn_wait_s):
+            raise ProviderBusy(
+                "The weather service is busy with other plans. Please try again in a few seconds.", retry_in_s=5
+            )
+        try:
+            forecasts = _read_cache(forecast_spots, utc_days)
+            for location_batch in _request_batches(_missing(forecast_spots, utc_days, forecasts)):
+                fetched = {
+                    _cache_key(forecast_spot, utc_day): forecast
+                    for forecast_spot, columns_by_day in self._fetch_waiting_once(location_batch, utc_days).items()
+                    for utc_day, forecast in columns_by_day.items()
+                }
+                cache.set_many(
+                    fetched, timeout=FORECAST_LIFETIME_S
+                )  # stored per batch, so a retry only fetches the rest
+                forecasts |= fetched
+            return forecasts
+        finally:
+            self._fetch_turn.release()
+
+    def _fetch_waiting_once(
+        self, forecast_spots: Sequence[GeoPoint], utc_days: Sequence[date]
+    ) -> dict[GeoPoint, dict[date, ForecastDayColumns]]:
+        try:
+            return self._api.fetch(forecast_spots, utc_days)
+        except RateLimited as refusal:
+            if not refusal.resets_soon:
+                raise
+            log.info("Open-Meteo limit resets in %s s; waiting once", refusal.wait_s)
+            self._pause(refusal.wait_s)
+            return self._api.fetch(forecast_spots, utc_days)
+
+
