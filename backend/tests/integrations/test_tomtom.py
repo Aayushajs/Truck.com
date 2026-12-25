@@ -253,3 +253,63 @@ def test_an_unusable_place_search_answer_is_a_provider_error(body):
         places().find_place("Dallas, TX")
 
 
+@responses.activate
+def test_a_place_search_timeout_is_a_provider_timeout():
+    responses.get(GEOCODE_URL, body=requests.Timeout("too slow"))
+    with pytest.raises(ProviderTimeout):
+        places().find_place("Dallas, TX")
+
+
+@pytest.mark.parametrize("failure", [requests.ConnectTimeout, requests.ConnectionError])
+@responses.activate
+def test_errors_never_carry_the_api_key_into_tracebacks(failure):
+    # requests puts the whole URL, key included, into its exception messages.
+    leak = failure("Max retries exceeded with url: /routing/1/calculateRoute/x/json?key=test-key&travelMode=truck")
+    responses.get(ROUTE_URL, body=leak)
+    responses.get(GEOCODE_URL, body=leak)
+    for call in (
+        lambda: request_routes(),
+        lambda: places().find_place("Dallas, TX"),
+    ):
+        with pytest.raises(ProviderError) as error:
+            call()
+        assert error.value.__cause__ is None
+        assert API_KEY not in "".join(traceback.format_exception(error.value))
+
+
+@responses.activate
+def test_a_timeout_is_a_provider_timeout_and_a_lost_connection_a_provider_error():
+    responses.get(ROUTE_URL, body=requests.Timeout("too slow"))
+    with pytest.raises(ProviderTimeout):
+        request_routes()
+    responses.replace(responses.GET, ROUTE_URL, body=requests.ConnectionError("gone"))
+    with pytest.raises(ProviderError):
+        request_routes()
+
+
+@responses.activate
+def test_a_route_without_timing_data_is_a_provider_error():
+    route = route_json(road(DALLAS, DENVER))
+    del route["progress"]
+    responses.get(ROUTE_URL, json={"routes": [route]})
+    with pytest.raises(ProviderError):
+        request_routes()
+
+
+@responses.activate
+def test_suggestions_ask_for_north_american_cities_while_the_name_is_typed():
+    responses.get(SEARCH_URL, json=search_json("Denver, CO", "Denton, TX"))
+    assert names(suggest("Den")) == ["Denver, CO", "Denton, TX"]
+    request = responses.calls[0].request
+    assert urlsplit(str(request.url)).path == "/search/2/search/Den.json"
+    assert parse_qs(urlsplit(str(request.url)).query) == {
+        "key": ["test-key"],
+        "typeahead": ["true"],  # the last word may be unfinished
+        "limit": ["10"],
+        "idxSet": ["Geo"],
+        "entityTypeSet": ["Municipality"],
+        "countrySet": ["US,CA,MX"],
+        "language": ["en-US"],
+    }
+
+
