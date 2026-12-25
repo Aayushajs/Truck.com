@@ -90,3 +90,58 @@
     0 0 calc(40 * var(--u)) rgb(244 241 228 / 0.35);
 }
 
+.highway-clouds {
+  position: absolute;
+  top: 6%;
+  left: 0;
+  width: calc(100% + 900 * var(--u));
+  height: calc(120 * var(--u));
+  background-repeat: repeat-x;
+  background-size: calc(900 * var(--u)) 100%;
+  opacity: 0;
+  animation:
+    clouds-by 140s linear infinite,
+    clouds var(--day) linear infinite;
+  animation-delay: 0s, calc(-1 * var(--day));
+}
+
+@keyframes clouds-by {
+  to {
+    transform: translateX(calc(-900 * var(--u)));
+  }
+}
+
+@keyframes clouds {
+  0%,
+  12% {
+    opacity: 0.2;
+  }
+  20%,
+  30% {
+    opacity: 0.45;
+  }
+  36%,
+  62% {
+    opacity: 0.95;
+  }
+  70%,
+  80% {
+    opacity: 0.3;
+  }
+  88%,
+  100% {
+    opacity: 0.12;
+  }
+}
+
+/* The land darkens under storm clouds and at night; the truck and its lights stay bright. */
+.highway-shade {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(160 * var(--u));
+  background: linear-gradient(transparent, rgb(6 14 28) 34%);
+  opacity: 0;
+  animation: shade var(--day) linear infinite;
+  animation-delay: calc(-1 * var(--day));
+}
+
