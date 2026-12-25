@@ -889,3 +889,15 @@ describe('lost graphics', () => {
   })
 })
 
+describe('spotlight', () => {
+  it('falls back to the recommended route for a letter the plan does not have', async () => {
+    const map = await mountMap({ spotlight: 'Z' })
+    load(map)
+    const routeFeatureStates = map.states.filter(s => s.source === 'routes')
+    expect(routeFeatureStates).toEqual([
+      { source: 'routes', id: 0, state: { spot: true, dim: false } },
+      { source: 'routes', id: 1, state: { spot: false, dim: false } },
+    ])
+  })
+})
+
