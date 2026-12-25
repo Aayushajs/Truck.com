@@ -443,3 +443,20 @@ describe('overlapping checkpoints', () => {
   })
 })
 
+/** Pretend the device has a mouse or trackpad (`(hover: hover)`), and whether the system asks for reduced motion. */
+function withViewport({ hover = false, reducedMotion = false }: { hover?: boolean; reducedMotion?: boolean }) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    query =>
+      ({
+        matches: (hover && query === '(hover: hover)') || (reducedMotion && query === CALM_MOTION_QUERY),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  )
+}
+
