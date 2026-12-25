@@ -290,3 +290,51 @@
   --for: 20s;
 }
 
+.highway-rail {
+  --w: 88;
+  --h: 22;
+  --up: 38;
+  --for: 1.6s;
+}
+
+@keyframes drive-by {
+  to {
+    transform: translateX(calc(-1 * var(--w) * var(--u)));
+  }
+}
+
+.highway-road {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(45 * var(--u));
+  background: linear-gradient(#33434e, #1c2830);
+  border-top: 2px solid #7b8f9b;
+}
+
+.highway-lane {
+  position: absolute;
+  bottom: calc(6 * var(--u));
+  left: 0;
+  width: calc(100% + 60 * var(--u));
+  height: calc(3 * var(--u));
+  background: repeating-linear-gradient(90deg, #ffd35c 0 calc(34 * var(--u)), transparent calc(34 * var(--u)) calc(60 * var(--u)));
+  will-change: transform;
+  animation: lane-by calc(0.5s * var(--pace)) linear infinite;
+}
+
+@keyframes lane-by {
+  to {
+    transform: translateX(calc(-60 * var(--u)));
+  }
+}
+
+.rig {
+  position: absolute;
+  bottom: calc(12 * var(--u));
+  left: 50%;
+  width: calc(230 * var(--u));
+  margin-left: calc(-112 * var(--u));
+}
+
