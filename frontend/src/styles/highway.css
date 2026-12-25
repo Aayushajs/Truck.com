@@ -239,3 +239,54 @@
   }
 }
 
+.highway-sun {
+  position: absolute;
+  bottom: calc(84 * var(--u));
+  left: 68%;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  border-radius: 50%;
+  background: #fff0cf;
+  box-shadow: 0 0 calc(60 * var(--u)) calc(24 * var(--u)) rgb(255 214 150 / 0.55);
+}
+
+.highway-strip {
+  position: absolute;
+  bottom: calc(var(--up) * var(--u));
+  left: 0;
+  width: calc(100% + var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  background-repeat: repeat-x;
+  background-size: calc(var(--w) * var(--u)) 100%;
+  will-change: transform;
+  animation: drive-by calc(var(--for) * var(--pace)) linear infinite;
+}
+
+.highway-far {
+  --w: 500;
+  --h: 100;
+  --up: 44;
+  --for: 200s;
+}
+
+.highway-range {
+  --w: 540;
+  --h: 108;
+  --up: 40;
+  --for: 100s;
+}
+
+.highway-hills {
+  --w: 400;
+  --h: 60;
+  --up: 38;
+  --for: 44s;
+}
+
+.highway-pines {
+  --w: 400;
+  --h: 50;
+  --up: 42;
+  --for: 20s;
+}
+
