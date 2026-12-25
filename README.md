@@ -788,3 +788,4 @@ main ones.
     Opening it fills the form in and plans nothing by itself; a departure that has passed becomes the next hour.
     Each plan also puts its link in the address bar, so reloading keeps the trip.
 
+</details>
