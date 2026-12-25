@@ -230,3 +230,53 @@
   color: var(--ink-2);
 }
 
+.standing-unsafe {
+  color: var(--stop-text);
+}
+
+.risk-miles {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The strip: a road, and on it blocks as tall as the risk. */
+
+.strip-scale {
+  position: relative;
+  height: 32px;
+  margin-top: 8px;
+}
+
+.strip {
+  position: relative;
+  z-index: 1; /* above the lane's own button */
+  height: 32px;
+  cursor: pointer;
+  forced-color-adjust: none;
+}
+
+.strip::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--ink);
+  content: '';
+}
+
+.stretch {
+  position: absolute;
+  bottom: 3px;
+  min-width: 2px;
+  transform-origin: bottom;
+  animation: rise 500ms var(--ease) backwards 120ms;
+}
+
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
