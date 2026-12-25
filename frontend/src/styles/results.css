@@ -184,3 +184,49 @@
   outline: none;
 }
 
+.lane-button:focus-visible::after {
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
+}
+
+.lane-button .plate {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.lane-main,
+.lane-drive {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.lane-drive,
+.lane-distance {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lane-risk,
+.lane-distance {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-2);
+}
+
+.lane-risk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.standing {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.standing-least {
+  color: var(--ink-2);
+}
+
