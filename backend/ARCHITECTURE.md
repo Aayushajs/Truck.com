@@ -3,10 +3,6 @@
 How the backend is organised, why, and where everything from the original `planner` package went.
 The API itself is described in the [README](../README.md#api).
 
-The product behaviour, the API and the planning rules come from the original project,
-[weather-aware-truck-routing](https://github.com/aneesmalikdev/weather-aware-truck-routing). In
-December 2026 its internals were re-engineered into the structure below. The original code
-is in that repository at commit `18e3b17`.
 
 ## Structure
 

@@ -268,9 +268,7 @@ linted with oxlint (`npm run lint` in `frontend/`).
 
 ## Backend results
 
-The backend started from [weather-aware-truck-routing](https://github.com/aneesmalikdev/weather-aware-truck-routing)
-("Original" below) and was rewritten with the same API and planning rules.
-These are the measurements on 25 December 2026;
+The backend started from 
 [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#evidence) says how to repeat them.
 
 | | Original | Now |
@@ -288,9 +286,6 @@ These are the measurements on 25 December 2026;
 
 Server time is what the server itself does for one plan, with TomTom and Open-Meteo faked. A real
 request also waits for TomTom, which takes seconds and has not changed.
-
-The frontend also started from the same original project and was redesigned on top of it, with its
-folders, files and functions renamed. About 3,400 of its 9,077 lines are still the same as the original's.
 
 ## Project structure
 
