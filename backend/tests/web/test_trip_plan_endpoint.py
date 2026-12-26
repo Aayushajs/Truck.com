@@ -23,6 +23,23 @@ def departure(**delta) -> str:
     return (datetime.now(UTC) + timedelta(**(delta or {"days": 1}))).isoformat()
 
 
+class FromNow:
+    """A departure relative to the moment the test runs, not the moment pytest collects it.
+
+    Parameters are built at collection; a whole-suite run takes over a minute, which used to eat the
+    one-minute margin of "13 days and 1 minute from now" and made that case fail.
+    """
+
+    def __init__(self, **delta) -> None:
+        self.delta = delta
+
+    def __repr__(self) -> str:
+        return f"FromNow({self.delta})"
+
+    def __call__(self) -> str:
+        return departure(**self.delta)
+
+
 def valid(**changes) -> dict:
     body = {
         "origin": "Dallas, TX",
@@ -78,8 +95,8 @@ def test_the_interval_defaults_to_25_miles(planned):
         ({"departure": "tomorrow"}, "departure", "Enter the departure as a date and time"),
         ({"departure": "2026-13-01T00:00:00Z"}, "departure", "Enter the departure as a date and time"),
         ({"departure": "2026-10-25T14:00"}, "departure", "The departure time needs a time zone offset"),
-        ({"departure": departure(hours=-2)}, "departure", "The departure time is in the past."),
-        ({"departure": departure(days=13, minutes=1)}, "departure", "Choose a departure within the next 13 days"),
+        ({"departure": FromNow(hours=-2)}, "departure", "The departure time is in the past."),
+        ({"departure": FromNow(days=13, minutes=1)}, "departure", "Choose a departure within the next 13 days"),
         # The offset moves these past the end of the calendar, so they can't be converted to UTC.
         ({"departure": "9999-12-31T23:59:59-00:01"}, "departure", "Choose a departure within the next 13 days"),
         ({"departure": "0001-01-01T00:00:00+00:01"}, "departure", "The departure time is in the past."),
@@ -91,6 +108,7 @@ def test_the_interval_defaults_to_25_miles(planned):
     ],
 )
 def test_invalid_input_is_reported_per_field(planned, changes, field, message):
+    changes = {key: value() if isinstance(value, FromNow) else value for key, value in changes.items()}
     response = post(valid(**changes))
     assert response.status_code == 400
     assert response.json()["error"] == "Please correct the highlighted fields."
