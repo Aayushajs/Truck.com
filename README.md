@@ -266,27 +266,6 @@ Types are checked with pyright (`npx pyright@1.1.414 -p pyrightconfig.json backe
 repository root, after the backend setup) and `tsc` (run by `npm run build`), and the frontend is
 linted with oxlint (`npm run lint` in `frontend/`).
 
-## Backend results
-
-The backend started from 
-[backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#evidence) says how to repeat them.
-
-| | Original | Now |
-|---|---|---|
-| Backend tests | 391 | 5,422, all passing on Python 3.13 and 3.14 |
-| Known vulnerabilities (pip-audit) | 11, in Django 5.2.18 | none, with Django 5.2.20 |
-| Dallas to Denver, server time | 517 ms | 324 ms (-37 %) |
-| Miami to Seattle, server time | 1,574 ms | 962 ms (-39 %) |
-
-- **Same behaviour.** 133,848 random inputs, 448 of them whole trips, give the same result in the original
-  and the current code. 5,000 of the tests check answers recorded from the original.
-- **Rules that hold for any input.** About 85,000 generated cases of the property tests, no failures.
-- **New code.** Of 222 function and class names, the 6 shared with the original are ones Django, its REST
-  framework or Python look up. Of 1,930 lines, 36 are the same, mostly such code and messages to drivers.
-
-Server time is what the server itself does for one plan, with TomTom and Open-Meteo faked. A real
-request also waits for TomTom, which takes seconds and has not changed.
-
 ## Project structure
 
 ```text
